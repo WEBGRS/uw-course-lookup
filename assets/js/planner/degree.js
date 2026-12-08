@@ -86,67 +86,32 @@ export function parseTranscript(text, designations) {
     credits: out.structured ? { done: sum([...groups.done.values()]), ip: sum([...groups.ip.values()].filter((ids) => !ids.some((id) => out.done.has(id)))) } : null };
 }
 
-const credit = (c) => { const n = parseFloat(String(c ?? "").split(/[–-]/)[0]); return Number.isFinite(n) ? n : 3; };   // the Guide gives no credits: 3
-/** The courses an option asks for, each as its cross-listed ids ("ECON 101 & ECON 102" has two). */
-export const parts = (o) => [o.i, ...(o.and || [])];
-const anyIn = (set, opt) => parts(opt).every((ids) => ids.some((id) => set.has(id)));
+export { parts, statusOf } from "./count.js";
 
-/**
- * Per block: which items are done / in progress / still to do, and whether the rule is met.
- * `program.exclusive` names a family of blocks (e.g. the CS "Advanced Computer Science Courses" areas) in which one
- * course may count only once: blocks are filled in order, and a course already counted shows as state "used".
- */
-export function statusOf(program, done, ip = new Set()) {
-  const used = new Set(), coming = new Set([...done, ...ip]);
-  const ex = program.exclusive || "";
-  return program.blocks.map((block, bi) => {
-    const fam = !!ex && block.h.startsWith(ex);
-    const taken = (o) => fam && o.i.some((id) => used.has(id));
-    const items = block.items.map((item, ii) => {
-      const d = item.o.find((o) => anyIn(done, o) && !taken(o)), p = !d && item.o.find((o) => anyIn(coming, o) && !taken(o));
-      const u = !d && !p && item.o.find((o) => anyIn(coming, o) && taken(o));
-      return { item, key: `${bi}.${ii}`, state: d ? "done" : p ? "ip" : u ? "used" : "todo", via: d || p || u || null, left: item.o.map((o) => parts(o).filter((ids) => !ids.some((id) => coming.has(id)))) };
-    });
-    const r = block.rule, nDone = items.filter((x) => x.state === "done").length, nIp = items.filter((x) => x.state === "done" || x.state === "ip").length;
-    let need = 0, have = 0, haveIp = 0, unit = "courses";
-    if (r.t === "all") { need = items.length; have = nDone; haveIp = nIp; }
-    else if (r.t === "n") { need = Math.min(r.n, items.length); have = Math.min(need, nDone); haveIp = Math.min(need, nIp); }
-    else if (r.t === "cr") {
-      need = r.c; unit = "credits";
-      have = items.filter((x) => x.state === "done").reduce((a, x) => a + credit(x.via.c), 0);
-      haveIp = items.filter((x) => x.state === "done" || x.state === "ip").reduce((a, x) => a + credit(x.via.c), 0);
-    }
-    if (fam && r.t !== "info") {   // consume only what this block needs; extras stay available to later blocks
-      let left = r.t === "n" ? need : Infinity, credits = 0;
-      for (const x of items.filter((y) => y.state === "done").concat(items.filter((y) => y.state === "ip"))) {
-        if (r.t === "cr" ? credits >= r.c : left <= 0) continue;
-        x.via.i.forEach((id) => used.add(id));
-        left--; credits += credit(x.via.c);
-      }
-    }
-    const counted = r.t !== "info";
-    return { index: bi, block, items, need, have, haveIp, unit, counted, met: counted && have >= need, planned: counted && haveIp >= need };
-  });
-}
 export function progress(statuses) {
   const c = statuses.filter((s) => s.counted && s.need > 0);
   const total = c.length, met = c.filter((s) => s.met).length, planned = c.filter((s) => s.planned).length;
   return { total, met, planned };
 }
 
+const slots = (left, unit) => Math.max(1, Math.ceil(unit === "credits" ? left / 3 : left));
+
 /** Courses that would move an unmet block forward. `weight` says how much the solver should want each. */
 export function candidatesFrom(statuses) {
   const out = [];
   for (const s of statuses) {
-    if (!s.counted || s.planned) continue;
-    const left = s.unit === "credits" ? Math.ceil((s.need - s.haveIp) / 3) : s.need - s.haveIp;
-    const weight = s.block.rule.t === "all" ? 3 : s.block.rule.t === "n" ? 2 : 1.5;
-    for (const x of s.items) {
-      if (x.state !== "todo") continue;
-      x.item.o.forEach((o, k) => {
-        const ids = (x.left && x.left[k][0]) || o.i;   // "A & B": the first one not taken yet
-        out.push({ id: ids[0], ids, title: o.t, cr: o.c || null, weight, slot: `${s.index}.${x.key}`, block: `b${s.index}`, need: left, h: s.block.h });
-      });
+    const seen = new Set();
+    for (const q of s.counted ? s.offers : []) {
+      const weight = q.all ? 3 : q.unit === "courses" ? 2 : 1.5;
+      for (const x of q.items) {
+        if (x.state !== "todo") continue;
+        x.item.o.forEach((o, k) => {
+          const ids = x.left[k][0] || o.i;   // "A & B": the first one not taken yet
+          if (o.chk || seen.has(ids[0])) return;
+          seen.add(ids[0]);
+          out.push({ id: ids[0], ids, title: o.t, cr: o.c || null, weight, slot: `${s.index}.${x.key}`, block: `b${s.index}`, need: slots(q.left, q.unit), h: s.block.h });
+        });
+      }
     }
   }
   return out;
@@ -154,7 +119,7 @@ export function candidatesFrom(statuses) {
 
 export function blockCaps(statuses) {
   const caps = {};
-  for (const s of statuses) if (s.counted && !s.planned) caps[`b${s.index}`] = Math.max(1, s.unit === "credits" ? Math.ceil((s.need - s.haveIp) / 3) : s.need - s.haveIp);
+  for (const s of statuses) if (s.counted && !s.planned) caps[`b${s.index}`] = Math.max(1, s.asks.reduce((a, q) => a + slots(q.left, q.unit), 0));
   return caps;
 }
 

@@ -36,23 +36,30 @@ export function pickRequired(statuses, rows, prefer = new Set(), exclude = new S
     }
   };
   const live = statuses.filter((s) => s.counted && !s.planned);
-  const free = (o) => parts(o).some(open) && !parts(o).flat().some((id) => exclude.has(id));
-  for (const s of live.filter((x) => x.block.rule.t === "all")) {
-    for (const x of s.items) {
+  const free = (o) => !o.chk && parts(o).some(open) && !parts(o).flat().some((id) => exclude.has(id));
+  const best = (x) => [...x.item.o].filter(free).sort((a, b) => score(b, rows, prefer) - score(a, rows, prefer))[0];
+  const asks = live.flatMap((s) => s.asks.map((q) => ({ s, q })));
+  for (const { s, q } of asks.filter((y) => y.q.all)) {
+    for (const x of q.items) {
       if (x.state !== "todo") continue;
-      const o = [...x.item.o].filter(free).sort((a, b) => score(b, rows, prefer) - score(a, rows, prefer))[0];
+      const o = best(x);
       if (o) take(s, x, o, "core");
     }
   }
-  for (const s of live.filter((x) => x.block.rule.t !== "all")) {
-    const todo = s.items.filter((x) => x.state === "todo").map((x) => ({ x, o: [...x.item.o].filter(free).sort((a, b) => score(b, rows, prefer) - score(a, rows, prefer))[0] })).filter((y) => y.o);
+  const size = (q, o) => (q.unit === "credits" ? crNum(o.c) : 1);
+  for (const { s, q } of asks.filter((y) => !y.q.all).sort((a, b) => Number(a.s.free) - Number(b.s.free))) {
+    let left = q.left;
+    if (s.free) for (const x of q.items) {   // courses chosen for other blocks count here too
+      const o = x.state === "todo" && x.item.o.find((y) => !y.chk && parts(y).every((ids) => !open(ids)));
+      if (o) left -= size(q, o);
+    }
+    const todo = q.items.filter((x) => x.state === "todo").map((x) => ({ x, o: best(x) })).filter((y) => y.o);
     todo.sort((a, b) => score(b.o, rows, prefer) - score(a.o, rows, prefer));
-    let left = s.unit === "credits" ? s.need - s.haveIp : s.need - s.haveIp;
     for (const y of todo) {
       if (left <= 0) break;
       if (!free(y.o)) continue;
       take(s, y.x, y.o, "elective");
-      left -= s.unit === "credits" ? crNum(y.o.c) : 1;
+      left -= size(q, y.o);
     }
   }
   return picks;
