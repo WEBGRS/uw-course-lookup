@@ -341,3 +341,6 @@ a.rv-hint:hover{text-decoration:underline}
 a.plain{color:inherit;text-decoration:none}
 a.plain:hover,a.plain:focus-visible{text-decoration:underline}
 @media(max-width:640px){.plan .facts{flex:1 0 100%}}
+/* Phones hide the result line, so the unread Chinese words get their own */
+.zh-miss{display:none}
+@media(max-width:640px){.zh-miss{display:block;margin:8px 2px 0;font-size:13px;color:var(--ink-2)}}

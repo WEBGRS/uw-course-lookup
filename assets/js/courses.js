@@ -60,6 +60,8 @@ export function render() {
   const { rows, total, state } = listState;
   const hint = state === "ok" ? [zhHint(), st.sv ? t("svAll", termLabel(app.term)) : ""].filter(Boolean).join(" · ") : "";
   $("#cnt").textContent = state === "ok" ? t("count", total, app.meta.count) + (hint ? " · " + hint : "") : "";
+  const missed = state === "ok" && zh && zh.miss ? t("zhMissed", zh.miss) : "";
+  $("#zhMissed").textContent = missed; $("#zhMissed").hidden = !missed;
   const COLS = [["", ""], ["code", t("colCourse")], ["", t("colCr")], ["gpa", t("colGpa")], ["", t("colA")], ["", termLabel(app.term)]];
   const head = `<div class="row head">` + COLS.map(([k, l], i) =>
     `<div class="${i === 2 || i === 4 ? "num" : ""}"${i === 5 ? ` title="${esc(t("seatsAsOf", app.meta.built_at.slice(0, 10)))}"` : ""}>${k ? `<button data-sort="${k}"${st.sort === k ? ' aria-current="true"' : ""}>${esc(l)}</button>` : esc(l)}</div>`).join("") + "</div>";
