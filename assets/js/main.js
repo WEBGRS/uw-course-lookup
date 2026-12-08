@@ -79,6 +79,7 @@ on("not-found", (id) => {
 });
 
 initSync();
+addEventListener("DOMContentLoaded", () => document.body.prepend($(".skip")));   // the shared bar mounts itself first; the skip link goes before it
 
 /* ── Boot ────────────────────────────────────────────────── */
 function bootError() {
