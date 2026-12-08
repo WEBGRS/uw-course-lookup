@@ -280,7 +280,7 @@ function resultsHtml() {
   if (!r) return `<div class="empty-state"><p>${esc(t("resultEmpty"))}</p></div>`;
   if (!r.ok) {
     return `<ul class="reasons">${r.reasons.map((x) => `<li>${esc(
-      x.type === "empty" ? t("why_empty") : x.type === "none" ? t("why_none", x.code, x.why) : x.type === "clash" ? t("why_clash", x.a, x.b) : x.type === "over" ? t("why_credits", x.have, x.hi) : x.type === "days" ? t("why_days", x.n) : t("why_nofit"))}</li>`).join("")}</ul>`;
+      x.type === "empty" ? t("why_empty") : x.type === "none" ? t("why_none", x.code, x.why) : x.type === "clash" ? t("why_clash", x.a, x.b) : x.type === "over" ? t("why_over", x.have, x.hi) : x.type === "days" ? t("why_days", x.n) : t("why_nofit"))}</li>`).join("")}</ul>`;
   }
   const sch = r.schedules[S.i] || r.schedules[0], n = r.schedules.length;
   const days = LANG === "zh" ? "一二三四五" : "MTWRF";
