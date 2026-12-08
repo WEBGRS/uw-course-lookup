@@ -16,7 +16,7 @@ export function trendTxt(v) {
   if (v == null) return "";
   if (isFlat(v)) return `<span class="muted small">${esc(t("flat"))}</span>`;   // not "-0.00/yr"
   const cls = v > 0.01 ? "up" : v < -0.01 ? "down" : "muted";
-  return `<span class="${cls} small">${v > 0 ? "+" : "−"}${Math.abs(v).toFixed(2)}${LANG === "zh" ? "/年" : "/yr"}</span>`;
+  return `<span class="${cls} small nw">${v > 0 ? "+" : "−"}${Math.abs(v).toFixed(2)}${LANG === "zh" ? "/年" : "/yr"}</span>`;
 }
 
 export function spark(ys) {
