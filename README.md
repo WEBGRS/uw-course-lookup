@@ -105,7 +105,8 @@ shared with the author's other data sites.
 
 ```bash
 python scripts/pipeline.py              # build data/uwcourses.db, analysis, worker/data.json, assets/config.js
-python scripts/pipeline.py --refresh    # also refresh this term's sections and seats
+python scripts/pipeline.py --refresh    # also refresh this term's course list, sections and seats
+python scripts/pipeline.py --grades     # also refresh grade history from MadGrades
 python scripts/pipeline.py --programs   # also re-scrape degree requirements
 python scripts/pipeline.py --term 1282 --keep-term 1274  # next term once Enroll publishes it
 python scripts/check_times.py           # compare meeting times with the official site (needs Playwright)

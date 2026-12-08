@@ -3,7 +3,7 @@
 
 Run: python -m unittest discover -s tests
 """
-import json, os, sqlite3, sys, unittest
+import io, json, os, sqlite3, sys, tempfile, unittest
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -15,6 +15,7 @@ import extract_courses as ex  # noqa: E402
 import fetch_programs as fp  # noqa: E402
 import fetch_reddit as fr  # noqa: E402
 import offerings  # noqa: E402
+import uwapi  # noqa: E402
 
 DB = os.path.join(ROOT, "data", "uwcourses.db")
 
@@ -110,6 +111,46 @@ class CatalogTierTests(unittest.TestCase):
         out = build_db.catalog_tier([hit("1", "300"), hit("2", "300"), hit("3", "400"), hit("4", "400")], have)
         self.assertEqual(list(out), ["E3"])  # E2 repeats a tracked code, E4 repeats E3's
         self.assertEqual(out["E3"]["source"], "catalog")
+
+
+class RefreshTests(unittest.TestCase):
+    def run_main(self, *argv):
+        """Cache flag of every fetch build_db.main() makes before it has any course."""
+        seen = {}
+
+        class Stop(Exception):
+            pass
+
+        def catalog(term, cache=True):
+            seen[term] = cache
+            return []
+
+        def mad(path, cache=True):
+            seen["madgrades"] = cache
+            raise Stop
+
+        with mock.patch.object(uwapi, "enroll_catalog", catalog), mock.patch.object(uwapi, "madgrades", mad), \
+                mock.patch.object(build_db, "SEED", "none"), mock.patch.object(sys, "argv", ["build_db.py", "--term", "1274", "--keep-term", "1272", *argv]), \
+                mock.patch("sys.stdout", io.StringIO()):
+            self.assertRaises(Stop, build_db.main)
+        return seen
+
+    def test_refresh_rereads_the_course_list_but_not_the_finished_term(self):
+        self.assertEqual(self.run_main(), {"1274": True, "1272": True, "madgrades": True})
+        self.assertEqual(self.run_main("--refresh"), {"1274": False, "1272": True, "madgrades": True})
+        self.assertEqual(self.run_main("--grades"), {"1274": True, "1272": True, "madgrades": False})
+
+    def test_grades_flag_reaches_each_course(self):
+        for grades in (False, True):
+            with mock.patch.object(uwapi, "madgrades", return_value=None) as m:
+                build_db.fetch_course({"mg": {"uuid": "X"}, "source": "chat", "hit": None}, "1274", False, grades)
+            self.assertEqual(m.call_args.kwargs["cache"], not grades)
+
+    def test_a_refreshed_answer_replaces_the_cached_one(self):
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(uwapi, "CACHE", d):
+            for n, cache, want in ((1, True, 1), (2, True, 1), (2, False, 2), (3, True, 2)):
+                with mock.patch("urllib.request.urlopen", return_value=io.BytesIO(json.dumps(n).encode())):
+                    self.assertEqual(uwapi._fetch("http://x/", {}, cache=cache), want)
 
 
 class EnrollmentTests(unittest.TestCase):

@@ -10,7 +10,7 @@ Course tiers (courses.source): chat (peer-mentioned), enrollment (large this ter
 catalog (everything else in the catalog; grades and seats only, no peer signal).
 
 Usage:
-    python scripts/build_db.py [--term 1274] [--keep-term 1272] [--refresh] [--featured-only]
+    python scripts/build_db.py [--term 1274] [--keep-term 1272] [--refresh] [--grades] [--featured-only]
 
 --keep-term keeps the courses of an earlier term that the new term does not offer (grades only, no sections)
 and sizes courses by that term's enrollment while the new term's enrollment has not opened.
@@ -151,11 +151,11 @@ def catalog_tier(catalog, have):
     return out
 
 
-def find_madgrades(c):
+def find_madgrades(c, cache=True):
     """MadGrades course for this catalog number, trying every cross-listed subject."""
     subs = [c["subject_code"]] + [s["subjectCode"] for s in ((c["hit"] or {}).get("allCrossListedSubjects") or [])]
     for code in dict.fromkeys(subs):
-        mg = [x for x in uwapi.madgrades_course(code, c["num"]) if str(x["number"]) == c["num"]]
+        mg = [x for x in uwapi.madgrades_course(code, c["num"], cache) if str(x["number"]) == c["num"]]
         if mg:
             return mg[0]
     return None
@@ -174,11 +174,11 @@ def compact_grades(g):
     return terms, per
 
 
-def fetch_course(c, term, refresh):
+def fetch_course(c, term, refresh, grades=False):
     """MadGrades history + current sections for one resolved course."""
     if not c.get("mg"):
-        c["mg"] = find_madgrades(c)
-    c["grades"] = uwapi.madgrades(f"/courses/{c['mg']['uuid']}/grades") if c["mg"] else None
+        c["mg"] = find_madgrades(c, cache=not grades)
+    c["grades"] = uwapi.madgrades(f"/courses/{c['mg']['uuid']}/grades", cache=not grades) if c["mg"] else None
     if c["source"] == "catalog":
         c["gt"], c["sg"] = compact_grades(c["grades"])
         c["grades"] = None
@@ -198,15 +198,16 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--term", default="1274")
     ap.add_argument("--keep-term", default="1272", help="earlier term whose courses stay listed ('' = none)")
-    ap.add_argument("--refresh", action="store_true", help="re-fetch current sections (seats change daily)")
+    ap.add_argument("--refresh", action="store_true", help="re-fetch the term's course list and sections (seats change daily)")
+    ap.add_argument("--grades", action="store_true", help="re-fetch MadGrades (after a new term's grades are out; thousands of requests)")
     ap.add_argument("--min-enrolled", type=int, default=250,
                     help="also add unmentioned courses with at least this many enrolled this term (0 = off)")
     ap.add_argument("--featured-only", action="store_true", help="skip the catalog tier (discussed + large courses only)")
     a = ap.parse_args()
 
     seeds = json.load(open(SEED, encoding="utf-8")) if os.path.exists(SEED) else []  # private; without it only the other tiers are built
-    catalog = uwapi.enroll_catalog(a.term)
-    if a.keep_term:  # the new term's metadata wins; the kept term only adds courses it lacks
+    catalog = uwapi.enroll_catalog(a.term, cache=not a.refresh)
+    if a.keep_term:  # the new term's metadata wins; the kept term only adds courses it lacks (always from cache: it is over)
         have = {h["courseId"] for h in catalog}
         kept = [h for h in uwapi.enroll_catalog(a.keep_term) if h["courseId"] not in have]
         catalog += kept
@@ -214,7 +215,7 @@ def main():
     mg_subjects = []
     page = 1
     while True:
-        r = uwapi.madgrades(f"/subjects?per_page=100&page={page}")
+        r = uwapi.madgrades(f"/subjects?per_page=100&page={page}", cache=not a.grades)
         mg_subjects += r["results"]
         if page >= r["totalPages"]:
             break
@@ -233,7 +234,7 @@ def main():
 
     def job(c):
         nonlocal done
-        fetch_course(c, a.term, a.refresh)
+        fetch_course(c, a.term, a.refresh, a.grades)
         c["last_en"] = last_enrollment(a.keep_term, c["hit"])
         done += 1
         if done % 250 == 0:

@@ -21,6 +21,7 @@ def _cache_path(key):
 
 
 def _fetch(url, headers, body=None, cache=True, tries=6):
+    """cache=False skips the cached copy but still replaces it, so the next plain rebuild keeps the fresh answer."""
     key = url + (json.dumps(body, sort_keys=True) if body else "")
     p = _cache_path(key)
     if cache and os.path.exists(p):
@@ -49,10 +50,9 @@ def _fetch(url, headers, body=None, cache=True, tries=6):
             time.sleep(10 * (i + 1))
             continue
         time.sleep(1.5 * (i + 1))
-    if cache:
-        os.makedirs(CACHE, exist_ok=True)
-        with open(p, "w", encoding="utf-8") as f:
-            json.dump(out, f)
+    os.makedirs(CACHE, exist_ok=True)
+    with open(p, "w", encoding="utf-8") as f:
+        json.dump(out, f)
     return out
 
 
