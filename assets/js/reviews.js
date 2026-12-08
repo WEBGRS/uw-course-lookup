@@ -117,7 +117,7 @@ export async function openForm(id) {
     <div class="rv-l"><span>${esc(t("rvHours"))}</span><div class="rv-chips">${chips("hours", HOURS.map((x, i) => [i, x]))}</div></div>
     <div class="rv-l"><span>${esc(t("rvAttend"))}</span><div class="rv-chips">${chips("attend", [[1, t("rvYes")], [0, t("rvNo")]])}</div></div>
     <div class="rv-l"><span>${esc(t("rvGrade"))}</span><div class="rv-chips">${chips("tags", TAGS.map((k) => [k, t("rvt_" + k)]))}</div></div>
-    <textarea name="text" maxlength="400" rows="3" aria-label="${esc(t("rvText"))}"></textarea>
+    <label class="rv-l"><span>${esc(t("rvText"))}</span><textarea name="text" maxlength="400" rows="3"></textarea></label>
     <p class="rv-st" role="status" aria-live="polite"></p>
     <div class="rv-foot"><button class="btn primary" type="submit" disabled>${esc(t("rvSubmit"))}</button></div>
   </form>`;
