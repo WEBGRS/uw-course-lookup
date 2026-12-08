@@ -129,7 +129,7 @@ def segments(rows):
                 continue
             last = cur["heads"][-1] if cur["heads"] else None
             stale = last and (r["lvl"] == 1 or (r["lvl"] == 2 and any(h["lvl"] == 2 for h in cur["heads"]) and last["r"]["k"] != "g" and not last["r"].get("opt"))
-                              or (r["lvl"] == 2 and last["lvl"] == 3 and last["hrs"] and not last["r"]["k"] and not last["opt"])
+                              or (r["lvl"] == 2 and last["lvl"] == 3 and last["hrs"] and not last["r"]["k"] and last["r"]["ok"] and not last["opt"])
                               or (r["lvl"] == 3 and last["lvl"] == 3 and r["hrs"] and last["hrs"]))      # a header without courses of its own
             if cur["items"] or cur["open"] or stale:
                 segs.append(cur)
@@ -250,7 +250,7 @@ def unguess(nodes):
 def group(r, kids, title="", hrs=None, note=""):
     """One node for a rule over several lists. kids: [(title, nodes)]. None when a part is not understood."""
     kids = [(t, ns) for t, ns in kids if ns]
-    if len(kids) < 2 or not r["ok"]:
+    if len(kids) < 2 or not r["ok"] or any(n.get("also") or n.get("rest") for _, ns in kids for n in ns):      # part of a group is only described in words
         return None
     out = []
     if r.get("first"):      # "two courses, at least one from X": X and the rest of the pool
@@ -364,6 +364,7 @@ def table_nodes(segs, total):
     out, area, bad, i = [], "", False, 0
     spread(segs)
     owner, wait = None, []      # the list named after the whole area, and text-only requirements of that area
+    words = []                  # text-only areas: "ANTHRO electives: 15"
     while i < len(segs):
         s = segs[i]
         first = s["heads"][0] if s["heads"] else None
@@ -430,6 +431,8 @@ def table_nodes(segs, total):
             elif first and first["lvl"] == 3:
                 texts = [h["text"] for h in s["heads"] if h["lvl"] == 3 and (h["hrs"] or h["r"]["k"]) and not h.get("raw") and not re.search(r"\b(?:see|below)\b|:$|following\W*$", h["text"], re.I)]
                 (owner.setdefault("also", []) if owner else wait).extend(texts)
+            elif first and any(h["hrs"] for h in s["heads"]) and not any(re.search(r"\b(?:see|below|total credits)\b|:$|following\W*$", h["text"], re.I) for h in s["heads"][1:] or [first]):
+                words.append(" › ".join(h["text"].strip(" :") for h in s["heads"]))
             continue
         t, r, hrs, note = heads_of(s)
         if first and first["text"].strip(" :").lower() == "or":       # either the list above or this one
@@ -444,6 +447,8 @@ def table_nodes(segs, total):
             owner = out[-1]
             if wait:
                 owner["also"], wait = wait, []
+    if out and words:
+        out[-1]["rest"] = words
     for n in out:
         n["total"] = total
     return out

@@ -400,7 +400,7 @@ class GuideRuleTests(unittest.TestCase):
         for rows in (["MARKETNG 305|3", "MARKETNG 310|3", "MARKETNG 460|3", "> Elective Coursework: Select a minimum of 9 additional MARKETNG credits.|9"],
                      ["> Nine credits numbered 300 or above in other engineering departments|9", "> Complete all of the following:|7", "BSE 301|3", "BSE 365|3", "BSE 401|1"],
                      ["# Arts", "> Humanities|6", "# Social Science", "ECON 101|4", "PSYCH 202|3", "SOC 134|3", "> Choose any 6 credits designated Social Science breadth.|6"]):
-            self.assertEqual([b["rule"]["t"] for b in self.blocks(self.table(*rows))], ["all", "info"], rows)
+            self.assertEqual([b["rule"]["t"] for b in self.blocks(self.table(*rows))], ["all", "info"] + ["info"] * ("# Arts" in rows), rows)
         self.assertEqual(self.page["blocks"][1]["h"], "Social Science › Choose any 6 credits designated Social Science breadth.")
 
     def test_count_with_header_credits(self):
@@ -409,6 +409,19 @@ class GuideRuleTests(unittest.TestCase):
             self.assertEqual(self.rules("> Complete three of the following:|9", "ASIAN 351", "ASIAN 352", "ASIAN 372", "ASIAN 388"), [{"t": "n", "n": 3, "c": 9}])
             self.assertEqual(self.rules("> Complete two of the following:|6", "ASIAN 351", "ASIAN 352", "ASIAN 388"), [{"t": "n", "n": 2}])
             self.assertEqual(self.rules("> Complete one of the following:|5", "PHYSICS 103", "ASIAN 372", "ASIAN 375"), [{"t": "n", "n": 1, "c": 4}])
+
+    def test_total_over_the_areas_below_keeps_them_uncounted(self):
+        self.assertEqual(self.rules("## Depth", "> Choose 15 credits of depth courses from the areas below:|15", "# Studio", "> Choose 9-15 credits from the following courses:", "DS 319", "DS 341", "DS 427", "DS 429",
+                                    "# Business", "> OPTIONAL - Choose up to 6 credits from the following courses:", "M H R 322", "M H R 323"), [{"t": "info"}] * 2)
+
+    def test_text_only_area_is_listed(self):
+        b = self.blocks(self.table("ANTHRO 105|3", "ANTHRO 300|3", "## Capstone Seminar:|3", "ANTHRO 490", "## ANTHRO electives|15", total="24"))
+        self.assertEqual([(x["h"], x["rule"]["t"]) for x in b], [("Requirements", "all"), ("Capstone Seminar", "all"), ("ANTHRO electives", "info")])
+
+    def test_option_with_a_text_only_part_is_not_counted(self):
+        lists = lambda *more: "<h3>Focus Areas</h3><p>Complete one of the following options:</p><h4>Option 1</h4>" + self.table("> Complete one of the following:|3", "N E 525", "N E 526", *more)             + "<h4>Option 2</h4>" + self.table("> Complete one of the following:|3", "N E 506", "M E 573")  # noqa: E731
+        self.assertEqual([("req" in b) for b in self.blocks(lists())], [True])
+        self.assertFalse(any("req" in b or b["rule"]["t"] != "info" for b in self.blocks(lists("> At least two credits of laboratory experience|2"))))
 
     def test_text_outside_paragraphs_is_read(self):
         rows = self.table("## Greek", "GREEK 103 & GREEK 104|8", "## Latin", "LATIN 391|4", "## Hebrew", "HEBR 391|4")

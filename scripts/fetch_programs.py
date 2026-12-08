@@ -245,8 +245,9 @@ def parse_program(html, path):
             if (b["rule"]["t"] != "info" or "req" in b) and not n.get("free"):
                 b["x"] = "c" if is_college(top["title"]) else "m"      # one course counts once among blocks with the same x
             prog["blocks"].append(b)
-            for text in n.get("also", []):
-                prog["blocks"].append({"h": b["h"] + " › " + re.split(r"(?<=[a-z0-9])\. ", text)[0], "rule": {"t": "info"}, "note": text, "items": []})
+            top_h = to_block({**n, "h": "", "t": "info", "items": []}, "" if major else top["title"])["h"]
+            for text, h in [(x, b["h"]) for x in n.get("also", [])] + [(x, top_h) for x in n.get("rest", [])]:
+                prog["blocks"].append({"h": ("" if h == "Requirements" and text in n.get("rest", []) else h + " › ") + re.split(r"(?<=[a-z0-9])\. ", text)[0], "rule": {"t": "info"}, "note": text, "items": []})
     for top in tree:
         shared(top, prog)
     for s in re.split(r"(?<=[.;])\s+", " ".join(clean(dd.get_text()) for dd in soup.select("dl.sc_footnotes dd"))):
