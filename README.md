@@ -46,8 +46,8 @@ The **Insights** tab and [`docs/ANALYSIS.md`](docs/ANALYSIS.md) are generated fr
 - **Instructor beats course.** In MATH 320, MATH 340 and MATH 234, the most and least generous instructors are 1.4–1.7 GPA
   points apart, more than a full letter grade on the same syllabus.
 - **Popularity says nothing about difficulty.** Mentions vs. GPA: Spearman ρ = −0.07 (p = 0.30).
-- **Reddit tone does.** Courses whose r/UWMadison threads read upbeat grade higher (ρ = +0.43, p < 0.001, n = 220).
-- **Grade inflation.** Weighted GPA across the 292 featured courses rose from 3.02 (Fall 2006) to 3.39 (Spring 2026).
+- **Reddit tone does.** Courses whose r/UWMadison threads read upbeat grade higher (ρ = +0.43, p < 0.001, n = 219).
+- **Grade inflation.** Weighted GPA across the 298 featured courses rose from 3.02 (Fall 2006) to 3.39 (Spring 2026).
 
 ![Insights](docs/insights.png)
 
@@ -140,8 +140,8 @@ courses.json  (private, discussion counts)            scripts/extract_courses.py
 
 ### A few details worth knowing
 
-- **Three tiers.** `chat` (223 courses discussed by students), `enrollment` (67 largest courses this term) and
-  `catalog` (the other ~4,150: grades and seats, no peer signal). The first two drive the Insights tab.
+- **Three tiers.** `chat` (225 courses discussed by students), `enrollment` (73 largest courses this term) and
+  `catalog` (the other ~6,480: grades and seats, no peer signal). The first two drive the Insights tab.
 - **Meeting times.** Enroll stores clock time as UTC shifted by a fixed six hours (even in September), which only the
   website can confirm: `python scripts/check_times.py` compares a sample of sections with public.enroll.wisc.edu and
   should be run for every new term. Consent-only rows (independent study) are collapsed to one marker and never scheduled.
