@@ -325,3 +325,6 @@ details.req.met .req-title{color:var(--ink-3)}
 .road-ctl .field{position:relative}
 .road-ctl .field .hint{position:absolute;top:100%;left:0;margin-top:3px;white-space:nowrap}
 .road-ctl .field:first-child{grid-column:span 2}
+/* Timetable blocks on phones: subject, then number */
+.ev em{font-style:normal}
+@media(max-width:640px){.ev b{white-space:normal;font-size:10.5px;line-height:1.15;text-overflow:clip;letter-spacing:-.02em}.ev em{display:block}}

@@ -22,7 +22,7 @@ export function calendarHtml(picks, colorOf, lang) {
     const nl = Math.max(1, lanes.length);
     cols += `<div class="cal-col" style="height:${(hi - lo) / 60 * HOUR}px">` + day.map((m) => {
       const top = (m.s - lo) / 60 * HOUR, h = (m.e - m.s) / 60 * HOUR;
-      return `<div class="ev c${colorOf(m.p.course) % COLORS + 1}" style="top:${top}px;height:${h - 2}px;left:calc(${m.lane / nl * 100}% + 2px);width:calc(${100 / nl}% - 4px)" title="${esc(m.p.code)} ${esc(m.sec)} · ${esc(fmtRange(m.s, m.e))}${m.loc ? " · " + esc(m.loc) : ""}"><b>${esc(m.p.code)}</b><span>${esc(m.sec.split(" ")[0])} ${esc(fmtMin(m.s))}</span>${h > 54 && m.loc ? `<i>${esc(m.loc.replace(/ (Hall|Building)\b/, ""))}</i>` : ""}</div>`;
+      return `<div class="ev c${colorOf(m.p.course) % COLORS + 1}" style="top:${top}px;height:${h - 2}px;left:calc(${m.lane / nl * 100}% + 2px);width:calc(${100 / nl}% - 4px)" title="${esc(m.p.code)} ${esc(m.sec)} · ${esc(fmtRange(m.s, m.e))}${m.loc ? " · " + esc(m.loc) : ""}"><b>${esc(m.p.code).replace(/ (\d+)$/, " <em>$1</em>")}</b><span>${esc(m.sec.split(" ")[0])} ${esc(fmtMin(m.s))}</span>${h > 54 && m.loc ? `<i>${esc(m.loc.replace(/ (Hall|Building)\b/, ""))}</i>` : ""}</div>`;
     }).join("") + "</div>";
   }
   return `<div class="cal" style="--days:${days}"><div class="cal-head"><span></span>${names.slice(0, days).map((n) => `<span>${n}</span>`).join("")}</div>
