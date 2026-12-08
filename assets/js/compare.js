@@ -1,5 +1,5 @@
 // Side-by-side comparison of up to eight saved courses (dialog).
-import { $, esc, f2, pct, fmt, api, app, DET, fill, rec } from "./core.js";
+import { $, esc, f2, pct, fmt, api, app, DET, fill, rec, emit, panelHistory } from "./core.js";
 import { t, termLabel, termYear, brName } from "./i18n.js";
 import { lineChart, miniDist, trendTxt } from "./charts.js";
 import { nowTxt } from "./courses.js";
@@ -8,6 +8,9 @@ import { togglePick } from "./facts.js";
 const SERIES = ["var(--s1)", "var(--s2)", "var(--s3)", "var(--s4)"];
 const MAX = 8;
 let pool = [], picked = [];   // every saved course, and the ones in the table
+
+const step = panelHistory("compare", () => $("#cmp").open, () => $("#cmp").close());
+let leaving = false;
 
 // More than eight saved: chips choose which eight (the first eight used to be taken silently)
 export function openCompare(ids) {
@@ -51,9 +54,14 @@ async function draw() {
       `<div class="legend">${series.map((s) => `<span><i style="background:${s.color};border-radius:50%"></i>${esc(s.name)}</span>`).join("")}</div>` + (L.length > 4 ? `<p class="small muted">${esc(t("cmpCap", 4))}</p>` : "") : ""}
     <div class="tw"><table><thead><tr><th></th>${L.map((c) => `<th>${dot(c)}<a href="#/c/${esc(c.id)}" data-close>${esc(c.code)}</a></th>`).join("")}</tr></thead><tbody>
     ${rows.map(([l, f]) => `<tr><th>${esc(l)}</th>${L.map((c) => `<td>${f(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div></div>`;
-  if (!$("#cmp").open) $("#cmp").showModal();
+  if (!$("#cmp").open) { $("#cmp").showModal(); step.opened(); $("#cmp").onclose = () => { if (!leaving) step.closed(); leaving = false; }; }
   $("#cmpClose").onclick = () => $("#cmp").close();
   $("#cmp").querySelectorAll("[data-pick]").forEach((b) => (b.onclick = () => { picked = togglePick(picked, b.dataset.pick, MAX); draw(); }));
   if (focusPick) { const b = $("#cmp").querySelector(`[data-pick="${CSS.escape(focusPick)}"]`); if (b) b.focus(); }
-  $("#cmp").querySelectorAll("[data-close]").forEach((a) => (a.onclick = () => $("#cmp").close()));
+  $("#cmp").querySelectorAll("[data-close]").forEach((a) => (a.onclick = (e) => {   // the course takes the comparison's place in history
+    if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault();
+    leaving = true; $("#cmp").close();
+    history.replaceState({ drawer: 1 }, "", a.href); emit("route");
+  }));
 }

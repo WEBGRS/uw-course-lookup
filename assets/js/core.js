@@ -95,6 +95,15 @@ export const guideUrl = (code) => "https://guide.wisc.edu/search/?P=" + encodeUR
 export const rmpUrl = (n) => "https://www.ratemyprofessors.com/search/professors/18418?q=" + encodeURIComponent(n);
 export const redditUrl = (c) => "https://www.reddit.com/r/UWMadison/search/?q=" + encodeURIComponent('"' + c.code + '"');
 
+/** A panel that covers the page gets one step of history, so Back closes it. */
+export function panelHistory(name, isOpen, close) {
+  addEventListener("popstate", (e) => { if (isOpen() && !(e.state && e.state.panel === name)) close(); });
+  return {
+    opened() { if (!(history.state && history.state.panel === name)) history.pushState({ ...history.state, panel: name }, ""); },
+    closed() { if (history.state && history.state.panel === name) history.back(); },
+  };
+}
+
 // Toast: one short line at the bottom that says an action went through
 let toastTimer = 0;
 const toastEl = document.createElement("div");

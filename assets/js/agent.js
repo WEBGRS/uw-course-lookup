@@ -1,6 +1,6 @@
 // The assistant panel. The model lives behind /api/chat; this file runs the tool loop and implements the tools
 // against the same API and planner the rest of the page uses.
-import { $, esc, f2, pct, fmt, api, app, plan, rec, DET, ROW, fill, loadDetail, emit, sameName } from "./core.js";
+import { $, esc, f2, pct, fmt, api, app, plan, rec, DET, ROW, fill, loadDetail, emit, sameName, MOB, panelHistory } from "./core.js";
 import { t, LANG, termNow } from "./i18n.js";
 import { loadPlanData, planOf } from "./planner/data.js";
 import { planApi } from "./planner/view.js";
@@ -200,8 +200,10 @@ async function run() {
   busy = false; status = ""; render();
 }
 
+const step = panelHistory("agent", () => !$("#agent").hidden, () => open(false));
 export function open(on_ = true) {
   const el = $("#agent");
+  if (on_ && MOB()) step.opened(); else if (!on_ && !el.hidden) { el.hidden = true; step.closed(); }
   el.hidden = !on_;
   $("#askBtn").setAttribute("aria-expanded", on_);
   document.body.classList.toggle("agent-open", on_);
