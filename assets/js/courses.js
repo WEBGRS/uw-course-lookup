@@ -129,17 +129,23 @@ function loadQuery() {
   const p = new URLSearchParams(location.search);
   const map = { q: "#q", sort: "#sort", subj: "#fSubj", lvl: "#fLvl", br: "#fBr", gpa: "#fGpa" };
   $("#sort").value = DEF.sort;
-  for (const [k, s] of Object.entries(map)) if (p.get(k)) $(s).value = p.get(k);
+  for (const [k, s] of Object.entries(map)) {
+    if (p.get(k)) $(s).value = p.get(k);
+    if ($(s).selectedIndex === -1) $(s).value = k === "sort" ? DEF.sort : "";   // not one of the options
+  }
   $("#fNow").checked = p.has("now") ? p.get("now") !== "0" : DEF.now;
 }
 const onFilter = () => { syncQuery(); refresh(); };
 export function applyFilter(f) { if (f.subj) $("#fSubj").value = f.subj; onFilter(); }
 
-export function localize() {
+function fillOptions() {
   const keepSubj = $("#fSubj").value, keepBr = $("#fBr").value;
   $("#fSubj").innerHTML = `<option value="">${esc(t("allSubj"))}</option>` + (app.meta.subjects || []).map((s) => `<option>${esc(s)}</option>`).join("");
   $("#fBr").innerHTML = `<option value="">${esc(t("anyBr"))}</option>` + (app.meta.breadths || []).map((s) => `<option value="${esc(s)}">${esc(brName(s))}</option>`).join("") + `<option value="__es">${esc(t("esOpt"))}</option><option value="__ge">${esc(t("geOpt"))}</option>`;
   $("#fSubj").value = keepSubj; $("#fBr").value = keepBr;
+}
+export function localize() {
+  fillOptions();
   $("#fNowLbl").textContent = t("offered", termLabel(app.term));
   render();
 }
@@ -176,6 +182,7 @@ export function init() {
   list.addEventListener("keydown", (e) => {   // Tab to a row, Enter opens it
     if ((e.key === "Enter" || e.key === " ") && e.target.matches(".row[data-id]")) { e.preventDefault(); emit("open", e.target.dataset.id); }
   });
+  fillOptions();   // the link's subject and breadth need their options first
   loadQuery();
 }
 
