@@ -101,7 +101,8 @@ export function buildIndex(data) {
     const names = new Set([...c.ins.map((i) => i[0]), ...(c.now ? c.now.who : [])]);
     return [...names].map((nm) => " " + toks(nm.toLowerCase()).join(" "));
   });
-  ix.subjKeys = [...new Set(C.flatMap((c) => [c.code, ...c.al]).map((x) => norm(x.replace(/\s*\d.*$/, ""))))];
+  ix.subjNorm = C.map((c) => new Set([c.code, ...c.al].map((x) => norm(x.replace(/\s*\d.*$/, "")))));
+  ix.subjKeys = [...new Set(ix.subjNorm.flatMap((s) => [...s]))];
 
   // one pre-sorted order per sort key (stable, so ties keep the export order)
   ix.order = {};
@@ -146,12 +147,22 @@ function makeMatcher(ix, q) {
   const lead = (nq.match(/^[a-z]+/) || [""])[0], only = ONLY.has(lead);
   const expanded = nq.replace(/^([a-z]+)/, (m) => SHORT[m] || m);
   const hit = (x) => (!only && x.startsWith(nq)) || x.startsWith(expanded);
-  if (codeLike(ix, nq)) return (i) => ix.codes[i].some(hit);
-  const ws = q.split(/\s+/).map((w) => w.replace(/[^a-z0-9]/g, "")).filter(Boolean);
+  if (codeLike(ix, nq)) {
+    const code = (i) => ix.codes[i].some(hit);
+    if (!/^[a-z]+$/.test(q) || ix.subjKeys.includes(expanded)) return code;
+    // "li", "pop": no subject has this name, so it may be a surname (0), the start of a subject (1) or a title word (2)
+    const word = " " + q + " ";
+    const tier = (i) => (ix.people[i].some((p) => p.endsWith(" " + q)) ? 0 : code(i) ? 1 : (ix.main[i] + " ").includes(word) ? 2 : -1);
+    const short = (i) => tier(i) >= 0;
+    short.tier = tier;
+    return short;
+  }
+  // "cs577" is two words; "cs", "ece", "stats" each mean a subject the course is listed under
+  const ws = q.replace(/\b([a-z]+)(\d{3})\b/g, "$1 $2").split(/\s+/).map((w) => w.replace(/[^a-z0-9]/g, "")).filter(Boolean);
+  const inMain = (i, w) => ix.subjNorm[i].has(SHORT[w] || w) || (!ONLY.has(w) && ix.main[i].includes(" " + w));
   const fn = (i) => {
     if (ix.codes[i].some((x) => x.includes(nq))) return true;
-    const main = ix.main[i];
-    const rest = ws.filter((w) => !main.includes(" " + w));
+    const rest = ws.filter((w) => !inMain(i, w));
     if (!rest.length) return true;
     return ix.people[i].some((p) => rest.every((w) => p.includes(" " + w)));
   };

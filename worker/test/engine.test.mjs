@@ -33,6 +33,25 @@ test("code-like queries match code prefixes only", () => {
   assert.deepEqual(run({ q: "  CS  577 " }).ids, ["COMP-SCI-577"]);
 });
 
+test("shorthand subjects work next to other words", () => {
+  for (const q of ["cs algorithms", "cs577 algorithms", "cs 577 hopper", "cs577 hopper", "comp sci 577 hopper"]) assert.deepEqual(run({ q }).ids, ["COMP-SCI-577"], q);
+  assert.deepEqual(run({ q: "ece 300 lovelace" }).ids, ["COMP-SCI-300"]);   // cross-listed as E C E
+  assert.equal(run({ q: "cs calculus" }).total, 0);
+  assert.equal(run({ q: "cs577 feldman" }).total, 0);
+});
+
+test("short surnames are found, before subjects that only start with them", () => {
+  const c = (code, t, who = [], sn = "") => ({ id: code.replace(/ /g, "-"), code, sn, num: +code.match(/\d+$/)[0], t, ins: who.map((n) => [n, 3, 100, 0.3, 1262, 0]) });
+  const ix2 = buildIndex({ meta: data.meta, courses: [c("LINGUIS 101", "Human Language"), c("STAT 340", "Data Modeling", ["Wei Li"]), c("MATH 222", "Calculus 2", ["Li Ma", "Xin Lin"]),
+    c("POP HLTH 370", "Public Health"), c("MUSIC 105", "Pop Music"), c("ART 100", "Drawing"), c("HISTORY 1", "Art and War", ["Jo Art"])] });
+  const ids = (q) => query(ix2, new URLSearchParams({ q, sort: "code" })).rows.map((x) => JSON.parse(x).id);
+  assert.deepEqual(ids("li"), ["STAT-340", "LINGUIS-101"]);
+  assert.deepEqual(ids("lin"), ["MATH-222", "LINGUIS-101"]);
+  assert.deepEqual(ids("ma"), ["MATH-222"]);
+  assert.deepEqual(ids("pop"), ["POP-HLTH-370", "MUSIC-105"]);
+  assert.deepEqual(ids("art"), ["ART-100"]);   // a real subject keeps meaning the subject
+});
+
 test("title words, number and instructor", () => {
   assert.deepEqual(run({ q: "calculus 234" }).ids, ["MATH-234"]);
   assert.deepEqual(run({ q: "calc feldman" }).ids, ["MATH-234"]);
