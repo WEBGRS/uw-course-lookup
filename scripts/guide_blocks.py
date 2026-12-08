@@ -122,6 +122,7 @@ def segments(rows):
                 continue
             last = cur["heads"][-1] if cur["heads"] else None
             stale = last and (r["lvl"] == 1 or (r["lvl"] == 2 and any(h["lvl"] == 2 for h in cur["heads"]) and last["r"]["k"] != "g" and not last["r"].get("opt"))
+                              or (r["lvl"] == 2 and last["lvl"] == 3 and last["hrs"] and not last["r"]["k"] and not last["opt"])
                               or (r["lvl"] == 3 and last["lvl"] == 3 and r["hrs"] and last["hrs"]))      # a header without courses of its own
             if cur["items"] or cur["open"] or stale:
                 segs.append(cur)
@@ -193,10 +194,21 @@ def leaf(items, r, title="", open_=False, hrs=None, note=""):
             return {**node, "why": "limit"}
         if hrs and not c and not own and sum(sorted((max((opt_credits(o) or (9, 9))[1] for o in i["o"]) for i in items), reverse=True)[:n]) < hrs[0]:
             return {**node, "why": "limit"}
+        c = c or asked(items, n, hrs)
         return {**node, "t": "n", "n": n, **({"c": c} if c and not enough(items, n, c) else {})}
     if not open_ and size(items, 9)[1] < c:
         return {**node, "why": "limit"}
     return {**node, "t": "cr", "c": int(c) if c == int(c) else c}
+
+
+def asked(items, n, hrs):
+    """Credits behind "three courses: 9": a course taken for 1 of its 1-6 credits is not enough. A listed course that never carries more still is."""
+    if not hrs or any(o.get("c") for i in items for o in i["o"]):
+        return None
+    known = [opt_credits(o) or (hrs[0] / n,) * 2 for i in items for o in i["o"]]
+    least = lambda k: sum(sorted(x[k] for x in known)[:n])  # noqa: E731
+    c = min(hrs[0], least(1))
+    return None if least(0) >= c else int(c) if c == int(c) else c
 
 
 def enough(items, n, c):
@@ -342,11 +354,14 @@ def table_nodes(segs, total):
     """Nodes of one table. Group rules inside the table are resolved here."""
     out, area, bad, i = [], "", False, 0
     spread(segs)
+    owner, wait = None, []      # the list named after the whole area, and text-only requirements of that area
     while i < len(segs):
         s = segs[i]
         first = s["heads"][0] if s["heads"] else None
         if first and first["lvl"] == 1:
             area, bad = "" if first["r"]["k"] or STRICT.search(first["text"]) else first["text"].strip(" :"), not first["r"]["ok"]
+        if first and first["lvl"] < 3:
+            owner, wait = None, []
         # a header that rules over the lists after it
         g = next((k for k, h in enumerate(s["heads"]) if h["r"]["k"] == "g" or (h["r"]["k"] == "n" and h["r"].get("n") == 1 and not h["opt"]
                   and ((k + 1 < len(s["heads"]) and s["heads"][k + 1]["opt"]) or (not s["items"] and k + 1 == len(s["heads"]) and i + 1 < len(segs) and segs[i + 1]["heads"] and segs[i + 1]["heads"][0]["opt"])))), None)
@@ -403,6 +418,9 @@ def table_nodes(segs, total):
         if not s["items"]:
             if out and out[-1].get("area") == area != "" and len(s["heads"]) == 1 and first["lvl"] == 3 and first["hrs"]:      # "Another PL PATH course: 3" after the required rows
                 out[-1].setdefault("also", []).append(first["text"])
+            elif first and first["lvl"] == 3:
+                texts = [h["text"] for h in s["heads"] if h["lvl"] == 3 and (h["hrs"] or h["r"]["k"]) and not h.get("raw") and not re.search(r"(?:see|below|following)", h["text"], re.I)]
+                (owner.setdefault("also", []) if owner else wait).extend(texts)
             continue
         t, r, hrs, note = heads_of(s)
         if first and first["text"].strip(" :").lower() == "or":       # either the list above or this one
@@ -413,6 +431,10 @@ def table_nodes(segs, total):
             r = {**r, "ok": False}
         t = " › ".join(dict.fromkeys(x for x in ([] if t.startswith(area) else [area]) + [t] if x))
         out.append({**leaf(s["items"], r, t, bool(s["open"]), hrs, note), "headed": bool(s["heads"]), "area": area})
+        if not owner and not any(h["lvl"] == 3 and not h["r"]["k"] and not CHOICE.search(h["text"]) for h in s["heads"]):
+            owner = out[-1]
+            if wait:
+                owner["also"], wait = wait, []
     for n in out:
         n["total"] = total
     return out

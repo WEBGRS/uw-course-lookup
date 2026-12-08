@@ -396,6 +396,20 @@ class GuideRuleTests(unittest.TestCase):
         b = self.blocks(self.table("## Core", "PL PATH 300|4", "PL PATH 332|4", "PL PATH 333|4", "> Another PL PATH course numbered 300 and above. Cannot include PL PATH 375.|3", total="15"))
         self.assertEqual([(x["rule"], len(x["items"])) for x in b], [({"t": "all"}, 3), ({"t": "info"}, 0)])
 
+    def test_text_only_requirement_beside_an_area_list(self):
+        for rows in (["MARKETNG 305|3", "MARKETNG 310|3", "MARKETNG 460|3", "> Elective Coursework: Select a minimum of 9 additional MARKETNG credits.|9"],
+                     ["> Nine credits numbered 300 or above in other engineering departments|9", "> Complete all of the following:|7", "BSE 301|3", "BSE 365|3", "BSE 401|1"],
+                     ["# Arts", "> Humanities|6", "# Social Science", "ECON 101|4", "PSYCH 202|3", "SOC 134|3", "> Choose any 6 credits designated Social Science breadth.|6"]):
+            self.assertEqual([b["rule"]["t"] for b in self.blocks(self.table(*rows))], ["all", "info"], rows)
+        self.assertEqual(self.page["blocks"][1]["h"], "Social Science › Choose any 6 credits designated Social Science breadth.")
+
+    def test_count_with_header_credits(self):
+        cat = {"ASIAN-372": (1, 6), "ASIAN-351": (3, 3), "ASIAN-352": (3, 3), "ASIAN-388": (3, 3), "PHYSICS-103": (4, 4)}
+        with mock.patch.dict(fp.CATALOG, {k: {"c": c, "t": "x"} for k, c in cat.items()}):
+            self.assertEqual(self.rules("> Complete three of the following:|9", "ASIAN 351", "ASIAN 352", "ASIAN 372", "ASIAN 388"), [{"t": "n", "n": 3, "c": 9}])
+            self.assertEqual(self.rules("> Complete two of the following:|6", "ASIAN 351", "ASIAN 352", "ASIAN 388"), [{"t": "n", "n": 2}])
+            self.assertEqual(self.rules("> Complete one of the following:|5", "PHYSICS 103", "ASIAN 372", "ASIAN 375"), [{"t": "n", "n": 1, "c": 4}])
+
     def test_parent_count_equal_to_its_lists(self):
         rows = ["# Survey (complete one):|4", "LITTRANS 203", "or LITTRANS 204", "# Culture (complete two):|6", "LITTRANS 201", "LITTRANS 202", "LITTRANS 233"]
         self.assertEqual(self.rules("## Foundations (complete three distinct courses):", *rows), [{"t": "n", "n": 1}, {"t": "n", "n": 2}])
@@ -404,7 +418,7 @@ class GuideRuleTests(unittest.TestCase):
     def test_choice_without_a_number(self):
         self.assertEqual(self.rules("> Choose from the following courses:|6", "N E 234", "N E 505", "N E 506"), [{"t": "cr", "c": 6}])
         self.assertEqual(self.rules("> Choose from the following courses:|5-9", "CHEM 109", "> or", "CHEM 103 & CHEM 104", "CHEM 115 & CHEM 116"), [{"t": "info"}, {"t": "info"}])
-        self.assertEqual(self.rules("> Choose either the Fashion Sequence or the Textiles Sequence|12", "> Choose 3 additional Design courses for 21 total credits|9", "DS 152", "DS 253", "DS 210", "DS 353"), [{"t": "info"}])
+        self.assertEqual(self.rules("> Choose either the Fashion Sequence or the Textiles Sequence|12", "> Choose 3 additional Design courses for 21 total credits|9", "DS 152", "DS 253", "DS 210", "DS 353"), [{"t": "info"}] * 2)
 
     def test_topic_rows_are_never_proof(self):
         self.blocks("<h3>Breadth</h3><p>Complete one course from:</p>", self.table("HISTORY 201 The Historian's Craft (Sparta)|3", "HISTORY 201 The Historian's Craft (1945)|3", "HISTORY 201 The Historian's Craft (Vikings)|3", "HISTORY 110 Ancient Greece|3"))

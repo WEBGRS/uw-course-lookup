@@ -205,7 +205,7 @@ test("every program has its own file, and none requires more than 130 credits", 
     assert.equal(p.name, e.name);
     assert.ok(cr <= 130, `${e.id}: ${cr}`);
   }
-  assert.deepEqual(load("economics-bs").blocks.find((b) => /Two Core ECON/.test(b.h)).rule, { t: "n", n: 2 });
+  assert.deepEqual(load("economics-bs").blocks.find((b) => /Two Core ECON/.test(b.h)).rule, { t: "n", n: 2, c: 6 });
 });
 
 /* ── Choose-N, credit and group requirements ─────────────────────────── */
