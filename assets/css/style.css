@@ -335,3 +335,6 @@ a.rv-hint:hover{text-decoration:underline}
 .rv-row.taken b{color:color-mix(in srgb,#1f9d55 80%,var(--ink))}
 /* Phones: the grade band scrolls with the page; course rows show the code only; no update notice, result count, review nudge or course-mate signup (last, so it wins over the rules above) */
 @media(max-width:640px){.band{position:static}#notice,.resline,.rv-hint,#dMates,.row .cname .title,.row .cname .who{display:none}}
+/* Toast with an action */
+.toast.act.on{pointer-events:auto}
+.toast button{margin-left:14px;background:none;border:0;padding:4px 2px;color:inherit;font-weight:700;text-decoration:underline;cursor:pointer}

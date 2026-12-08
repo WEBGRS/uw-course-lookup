@@ -1,5 +1,5 @@
 // The saved-courses bar at the bottom: totals, plus the way into the Plan tab.
-import { $, esc, app, plan, rec, on, toast } from "./core.js";
+import { $, esc, app, plan, rec, on, emit, toast } from "./core.js";
 import { t, brName } from "./i18n.js";
 import { openCompare } from "./compare.js";
 
@@ -19,7 +19,11 @@ export function render() {
   $("#pShow").onclick = () => { $("#fSaved").checked = app.tab !== "courses" || !$("#fSaved").checked; location.hash = "#/courses"; $("#fSaved").dispatchEvent(new Event("change")); };
   $("#pCmp").onclick = () => openCompare([...plan.must]);
   $("#pPlan").onclick = () => { location.hash = "#/plan"; };
-  $("#pClear").onclick = () => { plan.must.clear(); plan.save(); $("#fSaved").checked = false; $("#fSaved").dispatchEvent(new Event("change")); import("./core.js").then((m) => m.emit("plan")); };
+  $("#pClear").onclick = () => {
+    const had = [...plan.must];
+    plan.must.clear(); plan.save(); $("#fSaved").checked = false; $("#fSaved").dispatchEvent(new Event("change")); emit("plan");
+    toast(t("toastCleared", had.length), "", [t("undo"), () => { had.forEach((id) => plan.must.add(id)); plan.save(); emit("plan"); }]);
+  };
 }
 
 export function init() {

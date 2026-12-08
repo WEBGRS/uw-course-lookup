@@ -100,11 +100,16 @@ let toastTimer = 0;
 const toastEl = document.createElement("div");
 toastEl.id = "toast"; toastEl.setAttribute("role", "status"); toastEl.setAttribute("aria-live", "polite");
 document.body.append(toastEl);
-export function toast(msg, kind = "") {
+export function toast(msg, kind = "", action) {   // action: [label, fn] adds a button
   toastEl.className = "toast on" + (kind ? " " + kind : "");
   toastEl.textContent = msg;
+  if (action) {
+    const b = document.createElement("button");
+    b.textContent = action[0]; b.onclick = () => { toastEl.classList.remove("on"); action[1](); };
+    toastEl.append(b); toastEl.classList.add("act");
+  }
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => toastEl.classList.remove("on"), 3400);
+  toastTimer = setTimeout(() => toastEl.classList.remove("on"), action ? 9000 : 3400);
 }
 
 // Tooltip: any element with data-tip. Only <b> and <br> are markup; the rest is shown as text
