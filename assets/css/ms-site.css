@@ -2,7 +2,7 @@
 
 /* Hub tokens, light theme */
 :root:not([data-theme="dark"]){
-  --bg:#fff;--surface:#fff;--surface-2:#f2f6f9;--ink:#0f2a3a;--ink-2:#39535f;--ink-3:#5f7480;--line:#e1e8ee;--line-2:#edf2f5;
+  --bg:#fff;--surface:#fff;--surface-2:#f2f6f9;--ink:#0f2a3a;--ink-2:#39535f;--ink-3:#4a606d;--line:#e1e8ee;--line-2:#edf2f5;
   --brand:#1f5d80;--on-brand:#fff;--link:#1f5d80;--focus:#1f5d80;--hover:#f2f6f9;--sel:#e4eef4;
   --shadow:0 1px 2px rgba(15,42,58,.06),0 12px 32px rgba(15,42,58,.14);
   --pick:#1f5d80;--on-pick:#fff;--card-sh:0 1px 2px rgba(15,42,58,.06),0 8px 28px rgba(15,42,58,.09)}
