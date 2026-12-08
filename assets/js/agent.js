@@ -8,7 +8,7 @@ import { fmtRange, daysText, DAY_LETTERS } from "./planner/schedule.js";
 import { cur } from "./drawer.js";
 
 const MAX_STEPS = 6;
-let msgs = [], busy = false, status = "", err = "";   // msgs: what the model sees; the UI renders the same list
+let msgs = [], busy = false, status = "", err = "", again = false;   // msgs: what the model sees; the UI renders the same list
 
 const toId = (code) => String(code || "").trim().replace(/[\s/]+/g, "-").toUpperCase();
 const hhmm = (s) => { const m = String(s || "").match(/^(\d{1,2}):?(\d{2})?$/); return m ? +m[1] * 60 + +(m[2] || 0) : null; };
@@ -154,7 +154,7 @@ function render() {
   const shown = msgs.filter((m) => (m.role === "user" || m.role === "assistant") && (m.content || "").trim());
   log.innerHTML = shown.length ? shown.map((m) => `<div class="msg ${m.role}">${m.role === "user" ? `<p>${esc(m.content)}</p>` : md(m.content)}</div>`).join("") : `<div class="ag-empty"><p>${esc(t("agentHello"))}</p>${t("agentSug").map((s) => `<button class="sug" data-sug="${esc(s)}">${esc(s)}</button>`).join("")}</div>`;
   if (busy) log.insertAdjacentHTML("beforeend", `<div class="msg status" role="status">${esc(status || t("agentBusy"))}</div>`);
-  if (err) log.insertAdjacentHTML("beforeend", `<div class="msg err" role="alert">${esc(err)}</div>`);
+  if (err) log.insertAdjacentHTML("beforeend", `<div class="msg err" role="alert">${esc(err)}${again ? ` <button class="btn" id="agRetry">${esc(t("retry"))}</button>` : ""}</div>`);
   log.scrollTop = log.scrollHeight;
   $("#agSend").disabled = busy;
 }
@@ -167,8 +167,14 @@ function context() {
 async function ask(text) {
   text = text.trim();
   if (!text || busy) return;
-  err = ""; busy = true; status = t("agentBusy");
-  msgs.push({ role: "user", content: text }); render();
+  msgs.push({ role: "user", content: text });
+  return run();
+}
+
+/** Send the conversation as it stands; a retry does the same without adding a message. */
+async function run() {
+  if (busy) return;
+  err = ""; again = false; busy = true; status = t("agentBusy"); render();
   try {
     for (let step = 0; step < MAX_STEPS; step++) {
       const res = await api("/api/chat", null, { method: "POST", body: JSON.stringify({ messages: msgs.slice(-30), context: context() }) });
@@ -188,8 +194,8 @@ async function ask(text) {
       if (step === MAX_STEPS - 1) msgs.push({ role: "assistant", content: "…" });
     }
   } catch (e) {
-    err = e.status === 429 ? (e.body && e.body.error === "quota" ? t("agentLimit") : t("retry")) : t("agentErr");
-    if (msgs[msgs.length - 1].role === "user") { /* keep the question so retry is one click */ }
+    err = e.status === 429 ? (e.body && e.body.error === "quota" ? t("agentLimit") : t("slowList")) : t("agentErr");
+    again = err !== t("agentLimit");
   }
   busy = false; status = ""; render();
 }
@@ -215,6 +221,7 @@ export function init() {
   $("#agent").addEventListener("click", (e) => {
     const b = e.target.closest("button"); if (!b) return;
     if (b.id === "agClose") { open(false); $("#askBtn").focus(); }
+    else if (b.id === "agRetry") run();
     else if (b.id === "agNew") { msgs = []; err = ""; render(); }
     else if (b.dataset.sug) ask(b.dataset.sug);
   });
