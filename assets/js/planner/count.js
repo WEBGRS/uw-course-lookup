@@ -24,6 +24,12 @@ function canonOf(program) {
 
 const range = (c) => { const n = String(c ?? "").match(/\d+(?:\.\d+)?/g); return n ? [+n[0], +n[n.length - 1]] : null; };
 
+/** The Guide asks for 3 credits of a 1-4 credit course and the transcript shows fewer. */
+function short(o, credits) {
+  const got = o.m ? o.i.map((id) => +credits[id]).find((n) => n > 0) : 0;
+  return got > 0 && got < o.m;
+}
+
 /** Credits of an option: what the transcript says, at most the Guide's number; without a transcript the Guide's low end. */
 function creditsOf(o, credits) {
   const r = range(o.c), got = parts(o).map((ids) => ids.map((id) => +credits[id]).find((n) => n > 0));
@@ -37,7 +43,7 @@ function creditsOf(o, credits) {
 function owned(node, avail, ctx) {
   const out = [];
   for (const x of node.items) {
-    const opts = x.opts.filter((y) => !y.o.chk && y.at.every((id) => avail.has(id)));
+    const opts = x.opts.filter((y) => !y.no && y.at.every((id) => avail.has(id)));
     if (opts.length) out.push({ x, opts: opts.sort((a, b) => ctx.wanted(a.at) - ctx.wanted(b.at) || a.at.length - b.at.length) });
   }
   return out.sort((a, b) => ctx.wanted(a.opts[0].at) - ctx.wanted(b.opts[0].at) || a.opts[0].at.length - b.opts[0].at.length);
@@ -193,7 +199,7 @@ export function statusOf(program, done, ip = new Set(), credits = {}) {
   const fam = (b) => (hasX ? b.x || "" : ex && b.h.startsWith(ex) ? "x" : "");
   const twice = new Set((program.twice || []).map(canon));
   const blocks = program.blocks.map((block, index) => {
-    const items = block.items.map((item, ii) => ({ item, key: `${index}.${ii}`, opts: item.o.map((o) => ({ o, at: parts(o).map((ids) => canon(ids[0])), cr: creditsOf(o, credits) })) }));
+    const items = block.items.map((item, ii) => ({ item, key: `${index}.${ii}`, opts: item.o.map((o) => ({ o, at: parts(o).map((ids) => canon(ids[0])), cr: creditsOf(o, credits), no: o.chk || short(o, credits) })) }));
     return { block, index, fam: fam(block), items, tree: treeOf(block, items) };
   });
   const demand = new Map();
@@ -222,7 +228,7 @@ export function statusOf(program, done, ip = new Set(), credits = {}) {
     const items = b.items.map((x) => {
       const has = (set, y) => y.at.every((id) => set.has(id)), r = at.get(x);
       const fine = (y) => !r || [...r.picks].some((p) => p.o === y.o) || has(r.avail, y);
-      const ok = x.opts.filter((y) => !y.o.chk), picked = r && r.picks.find((p) => p.x === x);
+      const ok = x.opts.filter((y) => !y.no), picked = r && r.picks.find((p) => p.x === x);
       const d = (picked && has(ownDone, picked) && picked) || ok.find((y) => has(ownDone, y) && fine(y));
       const p = !d && ((picked && has(ownBoth, picked) && picked) || ok.find((y) => has(ownBoth, y) && fine(y)));
       const u = !d && !p && ok.find((y) => has(ownBoth, y)), c = !d && !p && !u && x.opts.find((y) => has(ownBoth, y));

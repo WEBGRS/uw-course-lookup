@@ -310,6 +310,9 @@ def fill_credits(programs):
     for p in programs:
         for b in p["blocks"]:
             for o in (o for i in b["items"] for o in i["o"]):
+                low = CATALOG.get(o["i"][0], {}).get("c")
+                if o.get("c") and low and "and" not in o and span(o["c"]) and low[0] * 2 <= span(o["c"])[0] <= low[1] and (b["rule"]["t"] in ("all", "n") or "req" in b):
+                    o["m"] = int(span(o["c"])[0])      # the Guide asks for 3 credits of a 1-4 credit course
                 c = None if o.get("c") else opt_credits(o)
                 if c:
                     o["c"] = f"{c[0]:g}" if c[0] == c[1] else f"{c[0]:g}-{c[1]:g}"

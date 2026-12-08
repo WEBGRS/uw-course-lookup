@@ -54,14 +54,21 @@ def size(items, default=3):
     return lo, hi
 
 
+def aside_of(title):
+    m = re.search(r"\(([^()]*(?:\([^()]*\))?[^()]*)\)\s*$", title)
+    return m.group(1).strip() if m else ""
+
+
 def aside(title):
     """What a row adds in brackets: the topic, or a remark."""
-    m = re.search(r"\(([^()]*(?:\([^()]*\))?[^()]*)\)\s*$", title)
-    return "" if not m or BENIGN.match(m.group(1).strip()) else m.group(1).strip()
+    note = aside_of(title)
+    return "" if BENIGN.match(note) else note
 
 
 def conditional(opt):
     """A row that names one topic of a repeatable course ('Historical Studies (Sparta)') or a condition: having the course number is not proof."""
+    if re.search(r"\b(?:enrollments?|taken)\b.*\b20(?:2[2-9]|3\d)\b", aside_of(opt["t"]), re.I):      # "approved for enrollments Fall 2026 and later"
+        return True
     note = aside(opt["t"])
     if not note:
         return False
@@ -287,6 +294,8 @@ def group(r, kids, title="", hrs=None, note=""):
                 if n["why"] != "norule" or n.get("open") or len(n["items"]) > 8 or (hrs and lo > 1.5 * hrs[1]) or re.search("elective", n["h"] or "", re.I):
                     return None
                 done.append({**n, "t": "all"})
+            if len(done) == 1 and done[0]["t"] == "all" and hrs and size(done[0]["items"])[0] < hrs[0] <= size(done[0]["items"])[1]:
+                done[0] = {**done[0], "c": int(hrs[0])}      # a 1-3 credit course inside "3-6 credits"
             out.append({**done[0], "h": t} if len(done) == 1 else {"t": "g", "n": len(done), "g": done, "h": t})
         return {"t": "g", "n": 1, "g": out, "h": title, "note": note}
     return None
@@ -617,7 +626,7 @@ def pack(node, items):
         out.update({k: int(node[k]) for k in ("tn", "tc") if node.get(k)})
     else:
         out = {"t": node["t"], "k": [len(items), len(items) + len(node["items"])]}
-        out.update({k: node[k] for k in ("n", "c") if (node.get(k) or node.get(k) == 0) and node["t"] != "all"})
+        out.update({k: node[k] for k in ("n", "c") if (node.get(k) or node.get(k) == 0) and (node["t"] != "all" or k == "c")})
         items += node["items"]
     if node.get("h"):
         out["h"] = node["h"].split(" › ")[-1].strip(" :")

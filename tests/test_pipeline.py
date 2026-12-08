@@ -430,6 +430,18 @@ class GuideRuleTests(unittest.TestCase):
         self.blocks("<h3>Breadth</h3><p>Complete one course from:</p>", self.table("HISTORY 201 The Historian's Craft (Sparta)|3", "HISTORY 201 The Historian's Craft (1945)|3", "HISTORY 201 The Historian's Craft (Vikings)|3", "HISTORY 110 Ancient Greece|3"))
         self.assertEqual([i["o"][0].get("chk") for i in self.page["blocks"][0]["items"]], [1, 1, 1, None])
 
+    def test_rows_approved_from_a_later_term(self):
+        self.rules("> Complete one of the following:", "ENTOM 205 Our Planet (approved for enrollments Fall 2026 and later)", "LSC 251 Science (approved for enrollments Summer 2020 and later)", "PL PATH 123 Plants")
+        self.assertEqual([i["o"][0].get("chk") for i in self.page["blocks"][0]["items"]], [1, None, None])
+
+    def test_credits_of_variable_courses(self):
+        with mock.patch.dict(fp.CATALOG, {"GENETICS-699": {"c": (1, 3), "t": "x"}, "GENETICS-567": {"c": (1, 1), "t": "x"}, "GENETICS-564": {"c": (3, 3), "t": "x"}}):
+            req = self.rules("> Complete one of the following options|3-6", "> Option 1", "GENETICS 564", "> Option 2", "GENETICS 699", "GENETICS 567")
+            self.assertEqual([g.get("c") for g in req[0]["g"]], [None, 3])
+            self.rules("> Complete all of the following:", "GENETICS 699|3", "GENETICS 567|1", "GENETICS 564|3")
+            fp.fill_credits([self.page])
+            self.assertEqual([i["o"][0].get("m") for i in self.page["blocks"][0]["items"]], [3, None, None])
+
     def test_rows_that_exclude_each_other(self):
         rows = ["MATH 320^Students may only earn degree credit for MATH 320 or MATH 340, not both.", "MATH 341", "MATH 345", "MATH 319"]
         chk = lambda: [i["o"][0].get("chk") for i in self.page["blocks"][0]["items"]]  # noqa: E731

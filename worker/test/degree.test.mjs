@@ -259,6 +259,16 @@ test("credits: the low end of a range, or what the transcript says", () => {
   assert.equal(one(both, ["A-2", "A-3"])[3], true);
 });
 
+test("a course taken for fewer credits than the Guide asks is shown to check", () => {
+  const b = { h: "L", rule: { t: "all" }, note: "", items: [opt("B-699", "3", { m: 3 }), opt("B-1")] };
+  assert.equal(one(b, ["B-699", "B-1"], [], { "B-699": 1 })[3], false);
+  assert.equal(one(b, ["B-699", "B-1"], [], { "B-699": 3 })[3], true);
+  assert.equal(one(b, ["B-699", "B-1"])[3], true);
+  const g = group({ t: "g", n: 1, g: [{ t: "all", k: [0, 2], c: 3 }, { t: "all", k: [2, 3] }] }, [opt("G-699", "1-3"), opt("G-567", "1"), opt("G-564")]);
+  assert.equal(one(g, ["G-699", "G-567"], [], { "G-699": 1, "G-567": 1 })[3], false);
+  assert.equal(one(g, ["G-699", "G-567"], [], { "G-699": 2, "G-567": 1 })[3], true);
+});
+
 test("a topic row is shown to check, never counted", () => {
   const b = { h: "L", rule: { t: "n", n: 1 }, note: "", items: [opt("H-201", "3", { chk: 1 }), opt("H-110")] };
   const s = statusOf({ blocks: [b] }, new Set(["H-201"]))[0];
