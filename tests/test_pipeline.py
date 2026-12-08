@@ -112,6 +112,21 @@ class CatalogTierTests(unittest.TestCase):
         self.assertEqual(out["E3"]["source"], "catalog")
 
 
+class EnrollmentTests(unittest.TestCase):
+    @staticmethod
+    def pk(n, *secs):
+        return {"enrollmentStatus": {"currentlyEnrolled": n}, "sections": [{"type": t, "sectionNumber": k} for t, k in secs]}
+
+    def test_discussions_add_up_to_their_lecture(self):
+        pks = [self.pk(20, ("LEC", "001"), ("DIS", "301")), self.pk(25, ("LEC", "001"), ("DIS", "302"))]
+        self.assertEqual(build_db.lecture_enrollment(pks), 45)
+        self.assertEqual(build_db.lecture_enrollment([]), 0)
+
+    def test_lectures_with_and_without_discussions(self):
+        pks = [self.pk(100, ("LEC", "001"), ("DIS", "301")), self.pk(100, ("LEC", "001"), ("DIS", "302")), self.pk(150, ("LEC", "002"))]
+        self.assertEqual(build_db.lecture_enrollment(pks), 350)
+
+
 class RedditTests(unittest.TestCase):
     def test_year_monotonic(self):
         years = [fr.post_year(p) for p in ["5l3qwg", "d8ymqq", "18t7mby", "1f1b25n", "1plbgr8"]]

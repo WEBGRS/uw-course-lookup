@@ -86,18 +86,22 @@ def resolve(seeds, catalog, mg_subjects):
 
 
 def lecture_enrollment(packages):
-    """Estimated students this term. A package's count belongs to its smallest section,
-    so sum per section type and keep the largest total."""
-    per = {}
+    """Estimated students this term. A package's count belongs to its smallest section, so within each
+    lecture sum per section type and keep the largest total; then add the lectures up."""
+    lectures = {}
     for p in packages or []:
         n = (p.get("enrollmentStatus") or {}).get("currentlyEnrolled") or 0
-        for s in p.get("sections") or []:
-            key = (s.get("type"), s.get("sectionNumber"))
+        keys = [(s.get("type"), s.get("sectionNumber")) for s in p.get("sections") or []]
+        per = lectures.setdefault(next((k for k in keys if k[0] in LECTURE_TYPES), None), {})
+        for key in keys:
             per[key] = max(per.get(key, 0), n)
-    totals = {}
-    for (t, _), n in per.items():
-        totals[t] = totals.get(t, 0) + n
-    return max(totals.values(), default=0)
+    total = 0
+    for per in lectures.values():
+        by_type = {}
+        for (t, _), n in per.items():
+            by_type[t] = by_type.get(t, 0) + n
+        total += max(by_type.values(), default=0)
+    return total
 
 
 def last_enrollment(keep_term, h):
