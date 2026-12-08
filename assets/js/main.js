@@ -62,7 +62,9 @@ function show(tab) {
 function route() {
   const h = location.hash || "#/courses";
   const m = h.match(/^#\/c\/(.+)$/);
-  if (m) { drawer.openDrawer(decodeURIComponent(m[1])); return; }
+  let id = "";
+  try { id = m ? decodeURIComponent(m[1]) : ""; } catch { /* broken link: show the list */ }
+  if (id) { drawer.openDrawer(id); return; }
   if (drawer.isOpen()) drawer.hideDrawer();
   show((h.match(/^#\/(courses|plan|reviews|insights|about)/) || [, "courses"])[1]);
 }
