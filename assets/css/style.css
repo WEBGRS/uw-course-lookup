@@ -203,7 +203,7 @@ select,.chk{background:var(--surface);border:1px solid var(--line);border-radius
 
 /* Charts */
 svg text{fill:var(--ink-3);font:11.5px "Public Sans","PingFang SC","Microsoft YaHei",sans-serif}
-svg .lbl{fill:var(--ink-2);font-weight:600}
+svg .lbl{fill:var(--ink-2);font-weight:600;paint-order:stroke;stroke:var(--surface);stroke-width:4px;stroke-linejoin:round}
 svg .grid{stroke:var(--line-2)}
 svg .axis{stroke:var(--line)}
 .tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--surface);font-size:12.5px;padding:6px 9px;border-radius:7px;z-index:50;max-width:280px;opacity:0;transition:opacity .08s;line-height:1.4}
