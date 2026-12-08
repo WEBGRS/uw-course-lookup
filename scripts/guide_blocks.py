@@ -14,7 +14,7 @@ from guide_rules import OPTION, read, sentences, tidy
 
 # id -> {"c": (low, high) credits, "t": official title}; filled from the Guide's course pages
 CATALOG = {}
-BENIGN = re.compile(r"^(?:h|d|s|honors?( econ)?|wes-cs|k-12|bim|theory|required|(?:from|to|since|before|after|present|circa|century|centuries|bce|ce|ad|\d+(?:st|nd|rd|th)?|[-–,. ])+|.*\b(?:recommended|preferred|approved (?:for|lab)|offered in|only if pursuing|for those who|meets? (?:cals|lab)|also counts?|counts for|also satisfies|satisfies|component of|communications intensive|grade|encouraged to enroll|"
+BENIGN = re.compile(r"^(?:h|d|s|honors?( econ)?|wes-cs|k-12|bim|required|(?:from|to|since|before|after|present|circa|century|centuries|bce|ce|ad|\d+(?:st|nd|rd|th)?|[-–,. ])+|.*\b(?:recommended|preferred|approved (?:for|lab)|offered in|only if pursuing|for those who|meets? (?:cals|lab)|also counts?|counts for|also satisfies|satisfies|component of|communications intensive|grade|encouraged to enroll|"
                     r"or test out|was me|advising|spring only|fall only|many separate topics|multiple separate topics|topics vary|complete one course|limited access|laboratory|german, nordic|in english|humanities|social sciences|required for|by consent|honors credit)\b.*)$", re.I)
 RECOMMENDED = re.compile(r"^(?:highly |strongly )?(?:recommended|suggested|sample|examples?)\b|\b(?:recommended|suggested) (?:courses?|electives?)\b|\bcareer paths?\b", re.I)
 SOFT = re.compile(r"\b(elective|option|additional|choice|breadth|depth|distribution|approved|categor|area|emphas|focus|track|recommended)", re.I)
@@ -209,12 +209,14 @@ def leaf(items, r, title="", open_=False, hrs=None, note=""):
 
 
 def asked(items, n, hrs):
-    """Credits behind "three courses: 9": a course taken for 1 of its 1-6 credits is not enough. A listed course that never carries more still is."""
+    """Credits behind "three courses: 9": a course taken for 1 of its 1-6 credits is not enough. A little short is fine when the listed courses never carry more."""
     if not hrs or any(o.get("c") for i in items for o in i["o"]):
         return None
     known = [opt_credits(o) or (hrs[0] / n,) * 2 for i in items for o in i["o"]]
     least = lambda k: sum(sorted(x[k] for x in known)[:n])  # noqa: E731
     c = min(hrs[0], least(1))
+    if 3 * c <= 2 * hrs[0]:      # two small courses for half the credits
+        c = hrs[0] - 1
     return None if least(0) >= c else int(c) if c == int(c) else c
 
 
@@ -296,6 +298,8 @@ def group(r, kids, title="", hrs=None, note=""):
                 done.append({**n, "t": "all"})
             if len(done) == 1 and done[0]["t"] == "all" and hrs and size(done[0]["items"])[0] < hrs[0] <= size(done[0]["items"])[1]:
                 done[0] = {**done[0], "c": int(hrs[0])}      # a 1-3 credit course inside "3-6 credits"
+            elif len(done) == 1 and done[0]["t"] == "all" and hrs and 3 * size(done[0]["items"])[1] <= 2 * hrs[0]:
+                done[0] = {**done[0], "c": int(hrs[0])}      # 5 credits inside "9-10 credits"
             out.append({**done[0], "h": t} if len(done) == 1 else {"t": "g", "n": len(done), "g": done, "h": t})
         return {"t": "g", "n": 1, "g": out, "h": title, "note": note}
     return None
@@ -357,6 +361,16 @@ def spread(segs):
             s["heads"][0] = top = {**top, "r": {"k": None, "ok": True}, "text": re.sub(r"\s*\([^()]*\):?$", "", top["text"])}
         if top["hrs"] and not top["r"]["k"] and not own and not any(h["hrs"] for h in subs):
             s["heads"][0] = {**top, "hrs": None}
+
+
+def low_credits(segs):
+    """Least credits the printed numbers of a table add up to."""
+    out = 0
+    for s in segs:
+        hrs = [h["hrs"][0] for h in s["heads"] if h["hrs"]]
+        if hrs or any(o.get("c") for i in s["items"] for o in i["o"]):
+            out += sum(hrs) or size(s["items"])[0]
+    return out
 
 
 def table_nodes(segs, total):
@@ -431,6 +445,8 @@ def table_nodes(segs, total):
             elif first and first["lvl"] == 3:
                 texts = [h["text"] for h in s["heads"] if h["lvl"] == 3 and (h["hrs"] or h["r"]["k"]) and not h.get("raw") and not re.search(r"\b(?:see|below)\b|:$|following\W*$", h["text"], re.I)]
                 (owner.setdefault("also", []) if owner else wait).extend(texts)
+            elif first and any(h["hrs"] for h in s["heads"]) and s["open"]:      # "Select one of the following: 3" over open rows
+                words.append(" › ".join(h["text"].strip(" :") for h in s["heads"]))
             elif first and any(h["hrs"] for h in s["heads"]) and not any(re.search(r"\b(?:see|below|total credits)\b|:$|following\W*$", h["text"], re.I) for h in s["heads"][1:] or [first]):
                 words.append(" › ".join(h["text"].strip(" :") for h in s["heads"]))
             continue
@@ -449,6 +465,10 @@ def table_nodes(segs, total):
                 owner["also"], wait = wait, []
     if out and words:
         out[-1]["rest"] = words
+    if total and low_credits(segs) < total[0]:      # "3-6 credits" twice in a total that needs 9 of them
+        for n in out:
+            if n["t"] == "cr" and n.get("hrs") and n["hrs"][0] < n["hrs"][1]:
+                drop(n)
     for n in out:
         n["total"] = total
     return out
@@ -578,6 +598,10 @@ def section(node, parse, details=None, top=False):
             for n in e[2]:
                 if e[0] == "t" or not counted(n):
                     drop(n)
+    if top and any(re.search(r"^a maximum of \w+ courses\b.*\boverall\b", t, re.I) for t in texts[1:]):
+        for n in every:
+            if n["t"] == "g":
+                drop(n)
     if caps:        # "only one course in translation counts": long credit lists need a look
         for n in every:
             if n["t"] == "cr" and len(n["items"]) > 10 or n["t"] == "g" and n.get("tc"):
@@ -593,9 +617,10 @@ def section(node, parse, details=None, top=False):
     # Side-by-side lists without totals are areas to choose from; side-by-side tracks are alternatives
     heads = [e for e in entries if e[0] == "h"]
     if len(heads) > 1:
+        choice = SOFT.search(node["title"]) or any(n.get("lone") and len(n["items"]) > 1 for e in heads for n in e[2])
         for e in heads:
             for n in e[2]:
-                if n.pop("lone", False) and len(n["items"]) > 1:
+                if n.pop("lone", False) and choice:
                     drop(n, "norule")
         alt = [e for e in heads if OPTION.search(tidy(e[1])) or ALTERNATIVES.search(e[1]) or ALTERNATIVES.search(node["title"])]
         if len(alt) > 1:
