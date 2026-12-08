@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
-import { parseTranscript, statusOf, progress, candidatesFrom, blockCaps, prereqRisk } from "../../assets/js/planner/degree.js";
+import { parseTranscript, statusOf, progress, candidatesFrom, blockCaps, prereqRisk, requisiteState, requisiteIds } from "../../assets/js/planner/degree.js";
 import { solve } from "../../assets/js/planner/schedule.js";
 
 const SUBJ = ["COMP SCI", "MATH", "E C E", "STAT", "ECON", "MUSIC", "CHEM", "ASIAN", "PHYSICS"];
@@ -103,6 +103,27 @@ test("prereq risk reads 'and' conditions, shorthand lists and exclusions", () =>
   assert.equal(prereqRisk(STAT340, S, have("MATH-221")), true);                   // STAT 240 missing
   assert.equal(prereqRisk(MATH320, S, have("MATH-222", "MATH-340")), false);      // the exclusion sentence is not a requirement
   assert.equal(prereqRisk(MATH320, S, have("MATH-340")), true);
+});
+
+test("commas in a requisite mean what the list ends with", () => {
+  const S = [...SUBJ, "M E"], have = (...ids) => new Set(ids);
+  // COMP SCI 540, as the catalog words it
+  const CS540 = "(COMP SCI 300 or 320), (MATH 320, 340, 341, 345, 375 or E C E/COMP SCI/M E 532), and (STAT 311, 324, 333, 340, 371, STAT/MATH 309, 431, MATH 331, 531, or E C E 331), or grad/professional standing, or declared in Capstone Cert in Computer Science for Prof";
+  for (const one of ["COMP-SCI-300", "MATH-340", "STAT-340"]) {
+    assert.equal(prereqRisk(CS540, S, have(one)), true, one);
+    assert.equal(requisiteState(CS540, S, have(one)), false, one);
+  }
+  assert.equal(prereqRisk(CS540, S, have("COMP-SCI-300", "MATH-340")), true);
+  assert.equal(prereqRisk(CS540, S, have("COMP-SCI-300", "MATH-340", "STAT-340")), false);
+  assert.equal(prereqRisk(CS540, S, have("COMP-SCI-320", "COMP-SCI-532", "MATH-431")), false);
+  assert.equal(prereqRisk("MATH 222, STAT 340, and COMP SCI 300", S, have("MATH-222")), true);
+  assert.equal(prereqRisk("MATH 221, 222, and 234", S, have("MATH-221", "MATH-222")), true);
+  assert.equal(prereqRisk("MATH 221, 222, and 234", S, have("MATH-221", "MATH-222", "MATH-234")), false);
+  assert.equal(prereqRisk("CHEM 344 and 345", S, have("CHEM-344")), true);
+  assert.deepEqual(requisiteIds("CHEM 344 and 345", S), ["CHEM-344", "CHEM-345"]);
+  assert.equal(prereqRisk("MATH 222 or 276, and STAT 240", S, have("MATH-222")), true);
+  assert.equal(prereqRisk("MATH 222, STAT 340, or COMP SCI 300", S, have("STAT-340")), false);
+  assert.equal(prereqRisk("MATH 222 and STAT 340, or COMP SCI 300", S, have("COMP-SCI-300")), false);
 });
 
 test("a course counts once inside an exclusive family (CS major areas), but freely in other programs", () => {
