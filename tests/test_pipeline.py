@@ -401,6 +401,11 @@ class GuideRuleTests(unittest.TestCase):
         self.assertEqual(self.rules("## Foundations (complete three distinct courses):", *rows), [{"t": "n", "n": 1}, {"t": "n", "n": 2}])
         self.assertEqual({b["x"] for b in self.page["blocks"]}, {"m"})
 
+    def test_choice_without_a_number(self):
+        self.assertEqual(self.rules("> Choose from the following courses:|6", "N E 234", "N E 505", "N E 506"), [{"t": "cr", "c": 6}])
+        self.assertEqual(self.rules("> Choose from the following courses:|5-9", "CHEM 109", "> or", "CHEM 103 & CHEM 104", "CHEM 115 & CHEM 116"), [{"t": "info"}, {"t": "info"}])
+        self.assertEqual(self.rules("> Choose either the Fashion Sequence or the Textiles Sequence|12", "> Choose 3 additional Design courses for 21 total credits|9", "DS 152", "DS 253", "DS 210", "DS 353"), [{"t": "info"}])
+
     def test_topic_rows_are_never_proof(self):
         self.blocks("<h3>Breadth</h3><p>Complete one course from:</p>", self.table("HISTORY 201 The Historian's Craft (Sparta)|3", "HISTORY 201 The Historian's Craft (1945)|3", "HISTORY 201 The Historian's Craft (Vikings)|3", "HISTORY 110 Ancient Greece|3"))
         self.assertEqual([i["o"][0].get("chk") for i in self.page["blocks"][0]["items"]], [1, 1, 1, None])

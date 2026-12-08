@@ -21,6 +21,8 @@ SOFT = re.compile(r"\b(elective|option|additional|choice|breadth|depth|distribut
 CORE = re.compile(r"\b(core|required|foundation\w*|fundamental\w*|capstone|prerequisites?|requisites?|gateway)\b", re.I)
 OPENROW = re.compile(r"^(?:or )?(?:any|all|other|most)\b.*\b(?:courses?|class(?:es)?|credits?)\b(?!.*\bfollowing\b)|^any\b|^ap or ib\b|^placement\b|^or higher\b|^test out\b|courses? numbered\b.*(?:above|higher|\d)\)?\.?$|^select from [A-Z]", re.I)
 EITHER = re.compile(r"\bnot (?:\w+ ){0,3}both\b|\bcannot both\b|^only one\b|^consult (?:with )?your advisor", re.I)       # matters once several rows add up
+CHOICE = re.compile(r"^(?:choose|select|pick)\b", re.I)       # a choice without a number
+REMARK = re.compile(r"^(?:only one|an? course|courses?|students?)\b.*\b(?:may|can|cannot|must|will)\b", re.I)
 STRICT = re.compile(r"^(?:option|path)\s*(?:[0-9]{1,2}|[a-h])\b", re.I)
 ALTERNATIVES = re.compile(r"\b(emphas[ei]s|focus(?: areas?)?|tracks?|pathways?|concentrations?)\b", re.I)
 
@@ -103,7 +105,7 @@ def table_rows(tbl, course_row, credits_of, clean, notes):
             td = code.find_next_sibling("td")
             txt = clean(code.get_text() + " " + (td.get_text() if td else ""))
             if txt:
-                yield {"k": "head", "lvl": 3, "ind": True, "text": txt, "hrs": span(hours), "foot": []}
+                yield {"k": "head", "lvl": 3, "ind": True, "text": txt, "hrs": span(hours), "foot": [], "raw": bool(re.match(r"[A-Z][A-Z &]* \d+\b", txt))}
 
 
 def segments(rows):
@@ -115,7 +117,7 @@ def segments(rows):
         elif r["k"] == "head":
             rd = read(r["text"])
             subject = re.match(r"all (?!of\b|the\b|following\b|required\b|courses\b|these\b|\d)[\w&, -]+ courses$", tidy(r["text"]).strip(" :."), re.I)      # "All Art History courses"
-            if not r["hrs"] and (subject or OPENROW.search(tidy(r["text"])) and not rd["k"]):
+            if not r["hrs"] and (r.get("raw") or subject or OPENROW.search(tidy(r["text"])) and not rd["k"]):
                 cur["open"].append(r["text"])
                 continue
             last = cur["heads"][-1] if cur["heads"] else None
@@ -153,6 +155,13 @@ def leaf(items, r, title="", open_=False, hrs=None, note=""):
         return node
     if k == "g":
         return {**node, "why": "limit"}
+    if not k and r.get("vague"):        # "Choose from the following courses: 6"
+        if len(items) == 1 and len(items[0]["o"]) > 1 and not open_:
+            k = "all"
+        elif hrs and hrs[0] and hrs[0] == hrs[1] and not own:
+            k, c = "cr", hrs[0]
+        else:
+            return {**node, "why": "limit"}
     if not k:
         if not hrs or own or not hrs[0]:
             return node
@@ -281,7 +290,7 @@ def pool(r, nodes, title, note=""):
 
 def heads_of(seg):
     """Title, reading, hours and note of a run of headers."""
-    title, r, hrs, note, ok = [], {"k": None, "ok": True}, None, [], True
+    title, r, hrs, note, ok, vague = [], {"k": None, "ok": True}, None, [], True, []
     for h in seg["heads"]:
         x = h["r"]
         ok = ok and x["ok"]
@@ -295,11 +304,17 @@ def heads_of(seg):
                 title.append(h["text"])
             if len(h["text"]) > 28:
                 note.append(h["text"])
-        elif len(h["text"]) <= 90 and x["ok"]:
+        elif CHOICE.search(h["text"]) and not x["k"]:
+            vague.append(h["text"])
+            note.append(h["text"])
+        elif len(h["text"]) <= 90 and x["ok"] and not REMARK.search(h["text"]):
             title.append(h["text"])
         else:
             note.append(h["text"])
         hrs = h["hrs"] or hrs
+    if vague and not r["k"]:
+        ok = ok and len(vague) == 1 and bool(re.search(r"\b(?:from|following|below)\b", vague[0], re.I))
+        r = {**r, "vague": True}
     return " › ".join(t.strip(" :") for t in title), {**r, "ok": ok}, hrs, " ".join(note + seg["open"])
 
 
@@ -390,6 +405,10 @@ def table_nodes(segs, total):
                 out[-1].setdefault("also", []).append(first["text"])
             continue
         t, r, hrs, note = heads_of(s)
+        if first and first["text"].strip(" :").lower() == "or":       # either the list above or this one
+            r = {**r, "ok": False}
+            if out:
+                drop(out[-1])
         if bad:
             r = {**r, "ok": False}
         t = " › ".join(dict.fromkeys(x for x in ([] if t.startswith(area) else [area]) + [t] if x))
