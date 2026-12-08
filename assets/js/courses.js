@@ -1,5 +1,5 @@
 // The Courses tab: search, filters and the result list. The server filters; this module asks and draws.
-import { $, $$, esc, f2, pct, fmt, api, app, ROW, fill, rec, lastName, plan, on, emit } from "./core.js";
+import { $, $$, esc, f2, pct, fmt, api, app, ROW, fill, rec, lastName, plan, on, emit, toast } from "./core.js";
 import { t, LANG, termShort, termLabel, brName } from "./i18n.js";
 import { strip } from "./charts.js";
 import { setBand } from "./band.js";
@@ -110,7 +110,11 @@ export async function refresh(append) {
   if (zhEmpty()) { listState.rows = []; listState.total = 0; listState.state = "ok"; render(); emit("list"); return; }
   let r;
   try { r = await api("/api/courses", params); }
-  catch (e) { if (my === seq) { listState.state = "error"; listState.error = whyFailed(e); render(); } return; }
+  catch (e) { 
+    if (my !== seq) return;
+    if (append) { toast(t(whyFailed(e)), "err"); return; }   // keep the rows already shown
+    listState.state = "error"; listState.error = whyFailed(e); render(); return;
+  }
   if (my !== seq) return;
   r.rows.forEach((x) => { ROW[x.id] = fill(x); });
   listState.rows = append ? listState.rows.concat(r.rows) : r.rows; listState.total = r.total; listState.state = "ok";
