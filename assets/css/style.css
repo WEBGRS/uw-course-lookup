@@ -27,8 +27,8 @@ body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Public Sans",
 a{color:var(--link)}
 :focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 button,select,input{font:inherit;color:inherit}
-.wrap{max-width:1180px;margin:0 auto;padding:0 20px}
-@media(max-width:640px){.wrap{padding:0 16px}}
+.wrap{max-width:1180px;margin:0 auto;padding-left:20px;padding-right:20px}
+@media(max-width:640px){.wrap{padding-left:16px;padding-right:16px}}
 [hidden]{display:none!important}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
@@ -347,3 +347,4 @@ a.plain:hover,a.plain:focus-visible{text-decoration:underline}
 .nw{white-space:nowrap}
 /* Phones: a 44px touch area around the 28px button */
 @media(max-width:640px){.addbtn{position:relative}.addbtn::after{content:"";position:absolute;inset:-9px}}
+@media(max-width:640px){#list{margin-top:10px}}
