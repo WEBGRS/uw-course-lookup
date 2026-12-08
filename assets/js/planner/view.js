@@ -1,5 +1,5 @@
 // The Plan tab: choose a program, import what you have taken, list must-take courses, build timetables.
-import { $, esc, f2, pct, fmt, api, app, plan, rec, ROW, fill, loadRows, on, emit, BASE, sameName, store, toast } from "../core.js";
+import { $, esc, f2, pct, fmt, api, app, plan, rec, primaryId, ROW, fill, loadRows, on, emit, BASE, sameName, store, toast } from "../core.js";
 import { strip } from "../charts.js";
 import { t, LANG, termNow, termLabel, brName } from "../i18n.js";
 import { loadPlanData, planOf } from "./data.js";
@@ -57,7 +57,7 @@ function itemHtml(x) {
   const opts = item.o.map((o) => {
     const p = o.i.map(planOf).find(Boolean);
     const noTerm = p && p.pk.length === 0;
-    const added = o.i.some((i) => plan.must.has(i) || (p && plan.must.has(p.id)));
+    const added = o.i.some((i) => plan.must.has(primaryId(i)) || (p && plan.must.has(p.id)));
     return `<span class="req-opt"><button class="mini-btn${added ? " on" : ""}" data-addreq="${esc(o.i[0])}" aria-pressed="${added}" aria-label="${esc(t(added ? "added" : "add"))} ${esc(idText(o.i[0]))}">${added ? "✓" : "+"}</button>${optLabel(o)}${noTerm ? ` <span class="tag">${esc(t("notOffered"))}</span>` : ""}<button class="linkbtn" data-took="${esc(o.i[0])}" aria-label="${esc(t("tookIt"))}: ${esc(idText(o.i[0]))}">${esc(t("tookIt"))}</button></span>`;
   }).join(`<span class="or">${LANG === "zh" ? "或" : "or"}</span>`);
   return `<li class="req-item todo"><span class="mark" title="${esc(t("stillNeeded"))}">○</span><span class="req-opts">${opts}</span></li>`;
@@ -329,7 +329,7 @@ export async function build(override = {}) {
     if (!plan.must.size && !plan.fill && plan.program) { plan.fill = true; plan.save(); }  // nothing picked: fill from the program
     const mustIds = [...plan.must], st = statuses(), cands = plan.fill && st ? candidatesFrom(st) : [];
     await loadPlanData([...mustIds, ...cands.flatMap((c) => c.ids)]);
-    const must = mustIds.map((id) => planOf(id)).filter(Boolean).map((p) => asCourse(p));
+    const must = [...new Map(mustIds.map(planOf).filter(Boolean).map((p) => [p.id, asCourse(p)])).values()];   // one entry per course
     const taken = new Set([...plan.done, ...plan.ip]);
     const seen = new Set(must.map((m) => m.id)), pool = [];
     for (const c of cands) {
@@ -413,10 +413,10 @@ async function planRoad() {
     await loadRows([...opts]).catch(() => {});
     const lo = plan.crMin, hi = plan.crMax, remaining = Math.max(0, DEGREE_CR - earned), start = startTerm();
     const auto = !(plan.grad && plan.grad >= start), rows = rowMap([...opts]), keyOf = (id) => (planOf(id) ? planOf(id).id : id);
-    const exclude = new Set();
+    const exclude = new Set(), wanted = new Set([...plan.must].flatMap((id) => [id, ...((rec(id) || {}).al || []).map(idKey)]));
     let picks, have, res, terms, requiredCr, freeCr, n;
     for (let round = 0; round < 5; round++) {   // swap out elective options whose prerequisites cannot be met in time
-      picks = pickRequired(st, rows, new Set([...plan.must]), exclude);
+      picks = pickRequired(st, rows, wanted, exclude);
       await loadPlanData([...picks.flatMap((p) => p.ids), ...plan.must]);
       have = new Set(picks.flatMap((p) => p.ids.map(keyOf)));
       for (const id of plan.must) {
@@ -449,7 +449,7 @@ async function planRoad() {
 function useSemester(btn) {
   const sem = R.out && R.out.res.semesters[0];
   if (!sem) return;
-  sem.main.forEach((p) => plan.must.add(p.id));
+  sem.main.forEach((p) => plan.must.add((planOf(p.id) || p).id));
   plan.save(); emit("plan");
   btn.textContent = t("roadUsed"); btn.disabled = true;
   toast(t("toastAddedN", sem.main.length));
@@ -668,7 +668,7 @@ export async function init() {
     const b = e.target.closest("button, a"); if (!b) { if (!e.target.closest(".add")) document.querySelectorAll(".add .suggest").forEach((x) => { x.hidden = true; }); return; }
     if (b.dataset.pg) pgChoose(b.dataset.pg);
     else if (b.id === "pgImport" || b.id === "pgEdit") openImport();
-    else if (b.dataset.addreq) { const p = planOf(b.dataset.addreq); const id = p ? p.id : b.dataset.addreq; plan.must.has(id) ? plan.remove(id) : plan.add(id); }
+    else if (b.dataset.addreq) { const id = (planOf(b.dataset.addreq) || {}).id || primaryId(b.dataset.addreq); plan.must.has(id) ? plan.remove(id) : plan.add(id); }
     else if (b.dataset.took) { const id = b.dataset.took; plan.done.add(id); plan.save(); renderDegree(); }
     else if (b.dataset.rm) plan.remove(b.dataset.rm);
     else if (b.dataset.addc) {
@@ -760,7 +760,7 @@ export const planApi = {
     };
   },
   setPrefs(p) { plan.prefs = { ...plan.prefs, ...p }; plan.save(); renderCourses(); },
-  addMust(ids) { ids.forEach((id) => plan.must.add(id)); plan.save(); emit("plan"); },
+  addMust(ids) { ids.forEach((id) => plan.must.add(primaryId(id))); plan.save(); emit("plan"); },
   removeMust(ids) { ids.forEach((id) => plan.must.delete(id)); plan.save(); emit("plan"); },
   setTarget(n) { setCredits(n, Math.max(n, plan.crMax)); renderCourses(); renderRoad(); },
   setCreditRange(lo, hi) { setCredits(lo ?? plan.crMin, hi ?? plan.crMax); renderCourses(); renderRoad(); },

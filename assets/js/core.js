@@ -56,7 +56,9 @@ export async function api(path, params, opts = {}) {
 
 // Course records: list rows are slim, details are full; both get the same defaults
 export const ROW = {}, DET = {};
-export const rec = (id) => DET[id] || ROW[id];
+const PRIMARY = {};   // cross-listed id -> the id the server files the course under
+export const primaryId = (id) => PRIMARY[id] || id;
+export const rec = (id) => DET[id] || ROW[id] || DET[PRIMARY[id]] || ROW[PRIMARY[id]];
 export const fill = (c) => {
   c.al ||= []; c.br ||= []; c.ins ||= []; c.rd ||= []; c.terms ||= [];
   c.m ||= 0; c.pos ||= 0; c.neg ||= 0; c.rdn ||= 0; c.n ||= 0; c.es ||= 0; c.sn ??= ""; c.t ??= "";
@@ -71,9 +73,14 @@ export function loadDetail(id) {
 export async function loadRows(ids) {
   const need = ids.filter((id) => !rec(id));
   for (let i = 0; i < need.length; i += 60) {
-    const r = await api("/api/courses", { ids: need.slice(i, i + 60).join(",") });
+    const chunk = need.slice(i, i + 60), r = await api("/api/courses", { ids: chunk.join(",") });
     r.rows.forEach((x) => { ROW[x.id] = fill(x); });
+    for (const id of chunk) {
+      const c = !ROW[id] && r.rows.find((x) => x.al.some((a) => a.replace(/\s+/g, "-") === id));
+      if (c) PRIMARY[id] = c.id;
+    }
   }
+  plan.tidy();
 }
 
 export const G = ["A", "AB", "B", "BC", "C", "D", "F"];
@@ -136,6 +143,13 @@ export const plan = {
   toggle(id) { const added = !this.must.has(id); added ? this.must.add(id) : this.must.delete(id); this.save(); emit("plan"); emit("plan-change", { id, added }); },
   add(id) { if (!this.must.has(id)) { this.must.add(id); this.save(); emit("plan"); emit("plan-change", { id, added: true }); } },
   remove(id) { if (this.must.delete(id)) { this.save(); emit("plan"); emit("plan-change", { id, added: false }); } },
+  /** One course saved under two cross-listed ids becomes one entry. */
+  tidy() {
+    const ids = [...this.must], now = new Set(ids.map(primaryId));
+    if (ids.every((id) => now.has(id))) return;
+    this.must.clear(); now.forEach((id) => this.must.add(id));
+    this.save(); emit("plan");
+  },
   /** Credits from the imported transcript: null when it carried none (a typed list). */
   transcriptCredits() {
     const ids = Object.keys(this.creditOf);
