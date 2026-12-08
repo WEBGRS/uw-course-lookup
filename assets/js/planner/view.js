@@ -4,7 +4,7 @@ import { strip } from "../charts.js";
 import { t, LANG, termNow, termLabel, brName } from "../i18n.js";
 import { loadPlanData, planOf, asked } from "./data.js";
 import { DEFAULT_PREFS, fmtRange, daysText, DAY_LETTERS, swapOptions, scoreSchedule, describe } from "./schedule.js";
-import { parseTranscript, statusOf, progress, candidatesFrom, blockCaps, prereqRisk } from "./degree.js";
+import { parts, parseTranscript, statusOf, progress, candidatesFrom, blockCaps, prereqRisk } from "./degree.js";
 import { calendarHtml, buildICS, COLORS } from "./calendar.js";
 import { openCompare } from "../compare.js";
 import { pickRequired, layout, chooseLight, termsFrom, termsBetween, nextTerm, crNum } from "./roadmap.js";
@@ -43,8 +43,9 @@ async function loadProgram(id) {
   renderDegree(); renderRoad();
 }
 
-function optLabel(o) { return `<b>${esc(o.i[0].replace(/-/g, " ").replace(/ (\d+)$/, " $1"))}</b> <span class="muted">${esc(o.t)}${o.c ? ` · ${esc(t("cr", o.c))}` : ""}</span>`; }
+function optLabel(o) { return `<b>${esc(optText(o))}</b> <span class="muted">${esc(o.t)}${o.c ? ` · ${esc(t("cr", o.c))}` : ""}</span>`; }
 const idText = (id) => id.replace(/-/g, " ");
+const optText = (o) => parts(o).map((ids) => idText(ids[0])).join(" + ");
 
 function itemHtml(x) {
   const { item, state, via } = x;
@@ -57,8 +58,8 @@ function itemHtml(x) {
   const opts = item.o.map((o) => {
     const p = o.i.map(planOf).find(Boolean);
     const noTerm = p && p.pk.length === 0;
-    const added = o.i.some((i) => plan.must.has(primaryId(i)) || (p && plan.must.has(p.id)));
-    return `<span class="req-opt"><button class="mini-btn${added ? " on" : ""}" data-addreq="${esc(o.i[0])}" aria-pressed="${added}" aria-label="${esc(t(added ? "added" : "add"))} ${esc(idText(o.i[0]))}">${added ? "✓" : "+"}</button>${optLabel(o)}${noTerm ? ` <span class="tag">${esc(t("notOffered"))}</span>` : ""}<button class="linkbtn" data-took="${esc(o.i[0])}" aria-label="${esc(t("tookIt"))}: ${esc(idText(o.i[0]))}">${esc(t("tookIt"))}</button></span>`;
+    const added = parts(o).every((ids) => ids.some((i) => plan.must.has(primaryId(i)) || plan.must.has((planOf(i) || {}).id))), key = parts(o).map((ids) => ids[0]).join(",");
+    return `<span class="req-opt"><button class="mini-btn${added ? " on" : ""}" data-addreq="${esc(key)}" aria-pressed="${added}" aria-label="${esc(t(added ? "added" : "add"))} ${esc(optText(o))}">${added ? "✓" : "+"}</button>${optLabel(o)}${noTerm ? ` <span class="tag">${esc(t("notOffered"))}</span>` : ""}<button class="linkbtn" data-took="${esc(key)}" aria-label="${esc(t("tookIt"))}: ${esc(optText(o))}">${esc(t("tookIt"))}</button></span>`;
   }).join(`<span class="or">${LANG === "zh" ? "或" : "or"}</span>`);
   return `<li class="req-item todo"><span class="mark" title="${esc(t("stillNeeded"))}">○</span><span class="req-opts">${opts}</span></li>`;
 }
@@ -409,7 +410,7 @@ async function planRoad() {
     const earned = await creditsEarned();
     const taken = new Set([...plan.done, ...plan.ip]);
     const opts = new Set();
-    for (const s of st) if (s.counted && !s.planned) for (const x of s.items) if (x.state === "todo" && (s.block.rule.t !== "all" || x.item.o.length > 1)) for (const o of x.item.o) o.i.forEach((i) => opts.add(i));
+    for (const s of st) if (s.counted && !s.planned) for (const x of s.items) if (x.state === "todo" && (s.block.rule.t !== "all" || x.item.o.length > 1)) for (const o of x.item.o) parts(o).flat().forEach((i) => opts.add(i));
     await loadRows([...opts]).catch(() => {});
     const lo = plan.crMin, hi = plan.crMax, remaining = Math.max(0, DEGREE_CR - earned), start = startTerm();
     const auto = !(plan.grad && plan.grad >= start), rows = rowMap([...opts]), keyOf = (id) => (planOf(id) ? planOf(id).id : id);
@@ -660,7 +661,7 @@ export async function init() {
     const bi = +d.dataset.b;
     d.open ? S.open.add(bi) : S.open.delete(bi);
     if (d.open && S.program) {
-      const ids = S.program.blocks[bi].items.flatMap((i) => i.o.map((o) => o.i[0]));
+      const ids = S.program.blocks[bi].items.flatMap((i) => i.o.flatMap((o) => parts(o).map((ids) => ids[0])));
       if (!ids.every(asked)) loadPlanData(ids).then(renderReqs).catch(() => {});   // a redraw reopens the panel and lands here again
     }
   }, true);
@@ -668,8 +669,8 @@ export async function init() {
     const b = e.target.closest("button, a"); if (!b) { if (!e.target.closest(".add")) document.querySelectorAll(".add .suggest").forEach((x) => { x.hidden = true; }); return; }
     if (b.dataset.pg) pgChoose(b.dataset.pg);
     else if (b.id === "pgImport" || b.id === "pgEdit") openImport();
-    else if (b.dataset.addreq) { const id = (planOf(b.dataset.addreq) || {}).id || primaryId(b.dataset.addreq); plan.must.has(id) ? plan.remove(id) : plan.add(id); }
-    else if (b.dataset.took) { const id = b.dataset.took; plan.done.add(id); plan.save(); renderDegree(); }
+    else if (b.dataset.addreq) { const ids = b.dataset.addreq.split(",").map((id) => (planOf(id) || {}).id || primaryId(id)), all = ids.every((id) => plan.must.has(id)); ids.forEach((id) => (all ? plan.remove(id) : plan.add(id))); }
+    else if (b.dataset.took) { b.dataset.took.split(",").forEach((id) => plan.done.add(id)); plan.save(); renderDegree(); }
     else if (b.dataset.rm) plan.remove(b.dataset.rm);
     else if (b.dataset.addc) {
       const box = b.closest(".add"), inRes = !!b.closest(".add-result");
@@ -755,7 +756,7 @@ export const planApi = {
       program: programMeta() ? programMeta().name : null,
       taken: [...plan.done], inProgress: [...plan.ip], mustTake: [...plan.must], creditRange: [plan.crMin, plan.crMax], fillFromRequirements: plan.fill,
       preferences: prefs(),
-      unmetRequirements: st ? st.filter((s) => s.counted && !s.planned).map((s) => ({ block: s.block.h, need: `${s.need} ${s.unit}`, have: s.have, options: s.items.filter((x) => x.state === "todo").slice(0, 10).map((x) => x.item.o.map((o) => o.i[0]).join(" | ")) })) : [],
+      unmetRequirements: st ? st.filter((s) => s.counted && !s.planned).map((s) => ({ block: s.block.h, need: `${s.need} ${s.unit}`, have: s.have, options: s.items.filter((x) => x.state === "todo").slice(0, 10).map((x) => x.item.o.map((o) => parts(o).map((ids) => ids[0]).join(" + ")).join(" | ")) })) : [],
       timetable: S.results && S.results.ok ? S.results.schedules[S.i].picks.map((p) => ({ course: p.code, sections: p.raw.s.map((x) => `${x.t} ${x.n} (class ${x.k || "?"})`).join(" + "), when: p.meets.map((m) => `${DAY_LETTERS[m.d]} ${fmtRange(m.s, m.e)}`).join(", ") })) : null,
     };
   },

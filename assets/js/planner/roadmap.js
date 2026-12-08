@@ -1,6 +1,6 @@
 // Semester roadmap: spread what a degree still needs over the semesters left, then fill the gaps with light electives.
 // Pure functions, no DOM. Rows are list records from /api/courses, data is /api/plan output.
-import { requisiteState, requisiteIds } from "./degree.js";
+import { requisiteState, requisiteIds, parts } from "./degree.js";
 
 export const nextTerm = (c) => (c % 10 === 2 ? c + 2 : c + 8);
 export const termSeason = (c) => (c % 10 === 2 ? "F" : "S");
@@ -26,18 +26,22 @@ const score = (o, rows, prefer) => {
  * `prefer` holds course ids the user already asked for; they win ties and come first. `exclude` ids are never chosen.
  */
 export function pickRequired(statuses, rows, prefer = new Set(), exclude = new Set()) {
-  const picks = [], chosen = new Set(exclude);
-  const take = (s, o, kind) => {
-    chosen.add(o.i[0]);
-    picks.push({ id: o.i[0], ids: o.i, t: o.t, cr: crNum(o.c), block: s.index, blockName: s.block.h.split(" › ").pop(), kind, user: o.i.some((id) => prefer.has(id)) });
+  const picks = [], chosen = new Set();
+  const open = (ids) => !ids.some((id) => chosen.has(id));
+  const take = (s, x, o, kind) => {   // "A & B" adds every part not taken yet
+    const left = (x.left ? x.left[x.item.o.indexOf(o)] : parts(o)).filter(open);
+    for (const ids of left) {
+      chosen.add(ids[0]);
+      picks.push({ id: ids[0], ids, t: o.t, cr: crNum(o.c) / parts(o).length, block: s.index, blockName: s.block.h.split(" › ").pop(), kind, user: ids.some((id) => prefer.has(id)) });
+    }
   };
   const live = statuses.filter((s) => s.counted && !s.planned);
-  const free = (o) => !o.i.some((id) => chosen.has(id));
+  const free = (o) => parts(o).some(open) && !parts(o).flat().some((id) => exclude.has(id));
   for (const s of live.filter((x) => x.block.rule.t === "all")) {
     for (const x of s.items) {
       if (x.state !== "todo") continue;
       const o = [...x.item.o].filter(free).sort((a, b) => score(b, rows, prefer) - score(a, rows, prefer))[0];
-      if (o) take(s, o, "core");
+      if (o) take(s, x, o, "core");
     }
   }
   for (const s of live.filter((x) => x.block.rule.t !== "all")) {
@@ -47,7 +51,7 @@ export function pickRequired(statuses, rows, prefer = new Set(), exclude = new S
     for (const y of todo) {
       if (left <= 0) break;
       if (!free(y.o)) continue;
-      take(s, y.o, "elective");
+      take(s, y.x, y.o, "elective");
       left -= s.unit === "credits" ? crNum(y.o.c) : 1;
     }
   }

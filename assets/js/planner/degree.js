@@ -81,8 +81,10 @@ export function parseTranscript(text, designations) {
     credits: out.structured ? { done: sum([...groups.done.values()]), ip: sum([...groups.ip.values()].filter((ids) => !ids.some((id) => out.done.has(id)))) } : null };
 }
 
-const credit = (c) => { const n = parseFloat(String(c ?? "").split(/[–-]/)[0]); return Number.isFinite(n) ? n : 0; };
-const anyIn = (set, opt) => opt.i.some((id) => set.has(id));
+const credit = (c) => { const n = parseFloat(String(c ?? "").split(/[–-]/)[0]); return Number.isFinite(n) ? n : 3; };   // the Guide gives no credits: 3
+/** The courses an option asks for, each as its cross-listed ids ("ECON 101 & ECON 102" has two). */
+export const parts = (o) => [o.i, ...(o.and || [])];
+const anyIn = (set, opt) => parts(opt).every((ids) => ids.some((id) => set.has(id)));
 
 /**
  * Per block: which items are done / in progress / still to do, and whether the rule is met.
@@ -90,15 +92,15 @@ const anyIn = (set, opt) => opt.i.some((id) => set.has(id));
  * course may count only once: blocks are filled in order, and a course already counted shows as state "used".
  */
 export function statusOf(program, done, ip = new Set()) {
-  const used = new Set();
+  const used = new Set(), coming = new Set([...done, ...ip]);
   const ex = program.exclusive || "";
   return program.blocks.map((block, bi) => {
     const fam = !!ex && block.h.startsWith(ex);
     const taken = (o) => fam && o.i.some((id) => used.has(id));
     const items = block.items.map((item, ii) => {
-      const d = item.o.find((o) => anyIn(done, o) && !taken(o)), p = !d && item.o.find((o) => anyIn(ip, o) && !taken(o));
-      const u = !d && !p && item.o.find((o) => (anyIn(done, o) || anyIn(ip, o)) && taken(o));
-      return { item, key: `${bi}.${ii}`, state: d ? "done" : p ? "ip" : u ? "used" : "todo", via: d || p || u || null };
+      const d = item.o.find((o) => anyIn(done, o) && !taken(o)), p = !d && item.o.find((o) => anyIn(coming, o) && !taken(o));
+      const u = !d && !p && item.o.find((o) => anyIn(coming, o) && taken(o));
+      return { item, key: `${bi}.${ii}`, state: d ? "done" : p ? "ip" : u ? "used" : "todo", via: d || p || u || null, left: item.o.map((o) => parts(o).filter((ids) => !ids.some((id) => coming.has(id)))) };
     });
     const r = block.rule, nDone = items.filter((x) => x.state === "done").length, nIp = items.filter((x) => x.state === "done" || x.state === "ip").length;
     let need = 0, have = 0, haveIp = 0, unit = "courses";
@@ -136,7 +138,10 @@ export function candidatesFrom(statuses) {
     const weight = s.block.rule.t === "all" ? 3 : s.block.rule.t === "n" ? 2 : 1.5;
     for (const x of s.items) {
       if (x.state !== "todo") continue;
-      for (const o of x.item.o) out.push({ id: o.i[0], ids: o.i, title: o.t, cr: o.c || null, weight, slot: `${s.index}.${x.key}`, block: `b${s.index}`, need: left, h: s.block.h });
+      x.item.o.forEach((o, k) => {
+        const ids = (x.left && x.left[k][0]) || o.i;   // "A & B": the first one not taken yet
+        out.push({ id: ids[0], ids, title: o.t, cr: o.c || null, weight, slot: `${s.index}.${x.key}`, block: `b${s.index}`, need: left, h: s.block.h });
+      });
     }
   }
   return out;

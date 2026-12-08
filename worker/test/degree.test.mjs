@@ -176,3 +176,15 @@ test("transcript: credits earned and in progress are summed once per course", ()
 test("transcript: a typed list has no credit information", () => {
   assert.equal(parseTranscript("cs 300, math 221", SUBJ).credits, null);
 });
+
+test("\"ECON 101 & ECON 102\" needs both courses, and the plan asks for the missing one", async () => {
+  const { pickRequired } = await import("../../assets/js/planner/roadmap.js");
+  const prog = { blocks: [{ h: "Intro", rule: { t: "all" }, items: [{ o: [{ i: ["ECON-101"], and: [["ECON-102"]], t: "Principles", c: "8" }, { i: ["ECON-111"], t: "Accelerated", c: "4" }] }] }] };
+  assert.equal(statusOf(prog, new Set(["ECON-101"]))[0].met, false);
+  assert.equal(statusOf(prog, new Set(["ECON-101", "ECON-102"]))[0].met, true);
+  assert.equal(statusOf(prog, new Set(["ECON-101"]), new Set(["ECON-102"]))[0].planned, true);
+  const half = statusOf(prog, new Set(["ECON-101"]));
+  assert.deepEqual(candidatesFrom(half).map((c) => c.id), ["ECON-102", "ECON-111"]);
+  assert.deepEqual(pickRequired(statusOf(prog, new Set()), new Map([["ECON-101", { gpa: 4 }]])).map((p) => p.id), ["ECON-101", "ECON-102"]);
+  assert.deepEqual(pickRequired(half, new Map([["ECON-101", { gpa: 4 }]])).map((p) => p.id), ["ECON-102"]);
+});
