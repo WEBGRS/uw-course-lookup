@@ -315,3 +315,5 @@ details.req.met .req-title{color:var(--ink-3)}
 .opt-chip{height:24px}
 .pill button{min-width:24px;min-height:24px}
 @media (pointer:coarse){.mini-btn{width:32px;height:32px}.opt-chip{min-width:32px;height:32px}.pill button{min-width:32px;min-height:32px}}
+/* Clear of the sticky top bar when scrolled to */
+.card.result{scroll-margin-top:80px}
