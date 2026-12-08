@@ -345,3 +345,5 @@ a.plain:hover,a.plain:focus-visible{text-decoration:underline}
 .zh-miss{display:none}
 @media(max-width:640px){.zh-miss{display:block;margin:8px 2px 0;font-size:13px;color:var(--ink-2)}}
 .nw{white-space:nowrap}
+/* Phones: a 44px touch area around the 28px button */
+@media(max-width:640px){.addbtn{position:relative}.addbtn::after{content:"";position:absolute;inset:-9px}}
