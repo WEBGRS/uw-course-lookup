@@ -192,7 +192,7 @@ details.req.met .req-title{color:var(--ink-3)}
 @media(max-width:640px){
   .card{padding:14px 14px 16px}
   .reqcard>summary{padding:12px 14px}.reqcard>#stReqs{padding:4px 14px 14px}
-  details.req>summary{grid-template-columns:1fr auto}
+  details.req>summary{grid-template-columns:1fr fit-content(38%)}.req-prog{white-space:normal;text-align:right}
   .meter:not(.wide){display:none}
   .cal-head,.cal-body{grid-template-columns:34px repeat(var(--days),minmax(0,1fr))}
   .ev{padding:2px 3px}.ev span,.ev i{display:none}

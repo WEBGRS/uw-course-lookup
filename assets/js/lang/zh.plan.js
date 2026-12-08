@@ -63,7 +63,7 @@ export default {
   reqMore: (n) => ` · 另有 ${n} 项请看 Guide`, reqAll: "全部要修", chooseCr: (c) => `任选 ${c} 学分`, andCredits: (c) => `，至少 ${c} 学分`,
   reqExtra: "可补充选修", reqGroup: (i) => `第 ${i} 组`, checkTopic: "（只有部分主题算数，请看 Guide）",
   reqGroups: (n, m, tn, tc, one) => (n === 1 ? `${m} 项里完成一项` : one ? (n === m ? `${m} 组里每组一门` : `${m} 组里选 ${n} 组，每组一门`) : n === m ? `${m} 部分都要完成` : `${m} 项里完成 ${n} 项`) + (tn ? `，共 ${tn} 门` : tc ? `，共 ${tc} 学分` : ""),
-  reqNote: "来自 UW Guide，仅供参考，请以 DARS 和导师为准。", reqInfo: "具体规则见 Guide",
+  reqNote: "来自 UW Guide 的课程列表，只写成文字的要求没有统计。请以 DARS 和导师为准。", reqInfo: "具体规则见 Guide",
   countedAbove: "（已算在别的要求里）",
   tookIt: "我修过", stillNeeded: "还没修", reqLegend: "✓ 已修 · ◐ 在读 · ○ 还没修 · – 已算在别的要求里 · ? 看主题", chooseN: (n) => (n === 1 ? "任选一门" : `任选 ${n} 门`),
   notOffered: "本学期不开", pickOne: "任选其一", viewGuide: "在 Guide 打开",
