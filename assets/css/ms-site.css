@@ -63,3 +63,8 @@ select,.chk{border-radius:10px;border-width:1.5px;padding:8px 14px}
 .kpi,.mini,.cal,.road-sem,.bsec,.picks,.suggest,.rv-row,.swap-opt,.sug,.gpa-badge,.empty-state{border-radius:14px}
 :root:not([data-theme="dark"]) :is(.list,.panel,.card,.stat){border-color:transparent;box-shadow:var(--card-sh)}
 @media(max-width:640px){.plan{border-radius:18px 18px 0 0}}
+
+/* Dark theme: same meaning as light (blue = selected, amber = notice) */
+:root[data-theme="dark"] .ms-sub nav.tabs a[aria-current="page"],:root[data-theme="dark"] .ms-sub nav.tabs a:hover{border-bottom-color:var(--link)}
+:root[data-theme="dark"] .chk input{accent-color:var(--link)}
+:root[data-theme="dark"] .notice{background:color-mix(in srgb,var(--ms-courses) 14%,var(--surface))}
