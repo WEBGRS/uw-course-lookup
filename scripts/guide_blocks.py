@@ -10,16 +10,17 @@ model) or "rec" (recommended courses). Wrongly "done" is worse than uncounted, s
 """
 import re
 
-from guide_rules import OPTION, read, tidy
+from guide_rules import OPTION, read, sentences, tidy
 
 # id -> {"c": (low, high) credits, "t": official title}; filled from the Guide's course pages
 CATALOG = {}
-BENIGN = re.compile(r"^(?:h|d|s|honors?( econ)?|wes-cs|k-12|bim|theory|required|.*\b(?:recommended|preferred|approved (?:for|lab)|offered in|only if pursuing|for those who|meets? (?:cals|lab)|also counts?|counts for|also satisfies|satisfies|component of|communications intensive|grade|encouraged to enroll|"
-                    r"or test out|was me|advising|centuries|\d{4}|bce|spring only|fall only|many separate topics|multiple separate topics|topics vary|complete one course|limited access|laboratory|german, nordic|in english|humanities|social sciences|required for|by consent|honors credit)\b.*)$", re.I)
+BENIGN = re.compile(r"^(?:h|d|s|honors?( econ)?|wes-cs|k-12|bim|theory|required|(?:from|to|since|before|after|present|circa|century|centuries|bce|ce|ad|\d+(?:st|nd|rd|th)?|[-–,. ])+|.*\b(?:recommended|preferred|approved (?:for|lab)|offered in|only if pursuing|for those who|meets? (?:cals|lab)|also counts?|counts for|also satisfies|satisfies|component of|communications intensive|grade|encouraged to enroll|"
+                    r"or test out|was me|advising|spring only|fall only|many separate topics|multiple separate topics|topics vary|complete one course|limited access|laboratory|german, nordic|in english|humanities|social sciences|required for|by consent|honors credit)\b.*)$", re.I)
 RECOMMENDED = re.compile(r"^(?:highly |strongly )?(?:recommended|suggested|sample|examples?)\b|\b(?:recommended|suggested) (?:courses?|electives?)\b|\bcareer paths?\b", re.I)
 SOFT = re.compile(r"\b(elective|option|additional|choice|breadth|depth|distribution|approved|categor|area|emphas|focus|track|recommended)", re.I)
 CORE = re.compile(r"\b(core|required|foundation\w*|fundamental\w*|capstone|prerequisites?|requisites?|gateway)\b", re.I)
 OPENROW = re.compile(r"^(?:or )?(?:any|all|other|most)\b.*\b(?:courses?|class(?:es)?|credits?)\b(?!.*\bfollowing\b)|^any\b|^ap or ib\b|^placement\b|^or higher\b|^test out\b|courses? numbered\b.*(?:above|higher|\d)\)?\.?$|^select from [A-Z]", re.I)
+EITHER = re.compile(r"\bnot (?:\w+ ){0,3}both\b|\bcannot both\b|^only one\b|^consult (?:with )?your advisor", re.I)       # matters once several rows add up
 STRICT = re.compile(r"^(?:option|path)\s*(?:[0-9]{1,2}|[a-h])\b", re.I)
 ALTERNATIVES = re.compile(r"\b(emphas[ei]s|focus(?: areas?)?|tracks?|pathways?|concentrations?)\b", re.I)
 
@@ -51,12 +52,18 @@ def size(items, default=3):
     return lo, hi
 
 
+def aside(title):
+    """What a row adds in brackets: the topic, or a remark."""
+    m = re.search(r"\(([^()]*(?:\([^()]*\))?[^()]*)\)\s*$", title)
+    return "" if not m or BENIGN.match(m.group(1).strip()) else m.group(1).strip()
+
+
 def conditional(opt):
     """A row that names one topic of a repeatable course ('Historical Studies (Sparta)') or a condition: having the course number is not proof."""
-    m = re.search(r"\(([^()]*(?:\([^()]*\))?[^()]*)\)\s*$", opt["t"])
-    if not m or BENIGN.match(m.group(1).strip()):
+    note = aside(opt["t"])
+    if not note:
         return False
-    if any(i in CATALOG and CATALOG[i].get("once") for i in opt["i"]) and not re.search(r"\b(?:only|if|when|unless|must|topics?|sections?|not|credits?)\b", m.group(1), re.I):
+    if any(i in CATALOG and CATALOG[i].get("once") for i in opt["i"]) and not re.search(r"\b(?:only|if|when|unless|must|topics?|sections?|not|credits?)\b", note, re.I):
         return False
     official = next((CATALOG[i]["t"] for i in opt["i"] if i in CATALOG), None)
     flat = lambda s: re.sub(r"[^a-z0-9]", "", s.lower())  # noqa: E731
@@ -87,8 +94,10 @@ def table_rows(tbl, course_row, credits_of, clean, notes):
             continue
         opt = course_row(tr, code)
         if opt:
-            if conditional(opt) or any(re.search(r"^only (?:certain|\d)|^excluding|^may not include", f, re.I) for f in notes(tr)):
+            if conditional(opt) or any(re.search(r"^only (?:certain|\d)|^excluding|^may not include|^(?:a )?maximum\b|^no more than|^up to\b|^at most", f, re.I) for f in notes(tr)):
                 opt["chk"] = 1
+            if any(EITHER.search(f) and not re.search(r"\beither\b", f, re.I) for f in notes(tr)):
+                opt["lim"] = 1
             yield {"k": "row", "opt": opt, "or": "orclass" in cls}
         else:
             td = code.find_next_sibling("td")
@@ -122,6 +131,9 @@ def segments(rows):
             cur["heads"].append({**r, "r": rd, "opt": bool(OPTION.search(tidy(r["text"])))})
         elif r["or"] and cur["items"]:
             cur["items"][-1]["o"].append(r["opt"])
+        elif r["opt"].get("c") and cur["items"] and any(h["hrs"] for h in cur["heads"]) and not any(o.get("c") for i in cur["items"] for o in i["o"]):
+            segs.append(cur)        # the header's credits cover the rows above; this one is required by itself
+            cur = {"heads": [], "items": [{"o": [r["opt"]]}], "open": []}
         else:
             cur["items"].append({"o": [r["opt"]]})
     segs.append(cur)
@@ -169,6 +181,8 @@ def leaf(items, r, title="", open_=False, hrs=None, note=""):
         if n > len(items) and not open_ and all(len(i["o"]) == 1 for i in items) and sum(1 + len(i["o"][0].get("and", [])) for i in items) == n:
             return {**node, "t": "all"}
         if n > len(items) or (n == len(items) and open_ and n > 1):
+            return {**node, "why": "limit"}
+        if hrs and not c and not own and sum(sorted((max((opt_credits(o) or (9, 9))[1] for o in i["o"]) for i in items), reverse=True)[:n]) < hrs[0]:
             return {**node, "why": "limit"}
         return {**node, "t": "n", "n": n, **({"c": c} if c and not enough(items, n, c) else {})}
     if not open_ and size(items, 9)[1] < c:
@@ -236,6 +250,8 @@ def group(r, kids, title="", hrs=None, note=""):
                 return None
             out.append({**one, "h": t})
         pick = r.get("pick") or len(out)
+        if hrs and not r.get("tn") and not r.get("tc") and all(o["t"] == "n" and o["n"] == 1 for o in out) and sum(sorted(min((opt_credits(x) or (0, 0))[0] for i in o["items"] for x in i["o"]) for o in out)[:pick]) < hrs[0]:
+            r = {**r, "tc": hrs[0]}      # "one course from each area: 18 credits"
         if pick > len(out) or (r.get("exact") and pick != len(out)):
             return None
         return {"t": "g", "n": pick, "g": out, "h": title, "note": note, **{k: r[k] for k in ("tn", "tc") if r.get(k)}}
@@ -294,7 +310,7 @@ def table_nodes(segs, total):
         s = segs[i]
         first = s["heads"][0] if s["heads"] else None
         if first and first["lvl"] == 1:
-            area, bad = "" if first["r"]["k"] else first["text"].strip(" :"), not first["r"]["ok"]
+            area, bad = "" if first["r"]["k"] or STRICT.search(first["text"]) else first["text"].strip(" :"), not first["r"]["ok"]
         # a header that rules over the lists after it
         g = next((k for k, h in enumerate(s["heads"]) if h["r"]["k"] == "g" or (h["r"]["k"] == "n" and h["r"].get("n") == 1 and not h["opt"]
                   and ((k + 1 < len(s["heads"]) and s["heads"][k + 1]["opt"]) or (not s["items"] and k + 1 == len(s["heads"]) and i + 1 < len(segs) and segs[i + 1]["heads"] and segs[i + 1]["heads"][0]["opt"])))), None)
@@ -334,6 +350,10 @@ def table_nodes(segs, total):
                 else:
                     kids[-1][1].extend(node)
             title = " › ".join(dict.fromkeys(x for x in (area, lead) if x))
+            if len(kids) == 1 and p["r"]["k"] == "g" and pr["ok"] and not bad and p["r"].get("each") == {"n": 1} and not p["r"].get("pick") and len(kids[0][1]) == 1 and all(len(x["o"]) > 1 for x in kids[0][1][0]["items"]):
+                out.append({**kids[0][1][0], "t": "all", "h": title, "note": pnote})       # "one course from each group" over "A or B" rows
+                i = j
+                continue
             whole = None if bad or any(not ns for _, ns in kids) else group({**p["r"], "ok": pr["ok"]}, kids, title, phrs, pnote)
             if whole:
                 out.append(whole)
@@ -402,7 +422,7 @@ def references(segs, details):
 def section(node, parse, details=None, top=False):
     """Nodes under one heading. node: {"title", "body": [("p", text) | ("t", table) | ("h", node) | ("d", {name: detail})]}"""
     details = {} if details is None else details
-    texts, after = [node["title"]], []
+    texts, after, caps = [node["title"]], [], []
     for kind, x in node["body"]:
         if kind == "d":
             details.update(x)
@@ -424,6 +444,9 @@ def section(node, parse, details=None, top=False):
     if top and not r["ok"] and (sum(kind in ("t", "h") for kind, _ in node["body"]) > 1 or not re.search(r"following|list below|these courses", " ".join(t for t in texts[1:] if not read(t)["ok"]), re.I)):     # general remarks on the whole major
         r = {"k": None, "ok": True}
     intro = " ".join(texts[1:])
+    again = bool(re.match(r"of the (?:\d+|nine|ten) (?:credits|courses|required)\b", intro, re.I))       # the same courses, looked at again
+    if top and any(re.search(r"\b(?:only one|no more than|at most|maximum)\b.*\b(?:counts?|apply|used)\b", s, re.I) and not read(s)["ok"] for t in texts[1:] for s in sentences(tidy(t))):
+        caps.append(1)
     intro = intro if 20 < len(intro) < 420 else ""
     entries = []
     for kind, x in node["body"]:
@@ -477,8 +500,12 @@ def section(node, parse, details=None, top=False):
             for n in e[2]:
                 if e[0] == "t" or not counted(n):
                     drop(n)
+    if caps:        # "only one course in translation counts": long credit lists need a look
+        for n in every:
+            if n["t"] == "cr" and len(n["items"]) > 10 or n["t"] == "g" and n.get("tc"):
+                drop(n)
     if whole:
-        whole["path"], whole["intro"], whole["free"] = [node["title"]], intro, r.get("free")
+        whole["path"], whole["intro"], whole["free"] = [node["title"]], intro, r.get("free") or again
         return [whole]
     for e in entries:
         if e[0] == "t":
@@ -504,10 +531,20 @@ def section(node, parse, details=None, top=False):
                         drop(n)
     for n in every:
         n["path"] = [node["title"]] + n.get("path", [])
+        n["free"] = n.get("free") or again
     return every
 
 
 # ── Output ────────────────────────────────────────────────────────────────
+
+def limited(node):
+    """Rows that exclude each other are left to the student when the list adds rows up."""
+    for x in node.get("g", []):
+        limited(x)
+    for o in (o for i in node.get("items", []) for o in i["o"]):
+        if o.pop("lim", None) and (node["t"] == "cr" or node["t"] == "n" and node.get("n") != 1):
+            o["chk"] = 1
+
 
 def pack(node, items):
     """Requirement tree with item ranges into the block's flat list."""
@@ -524,6 +561,7 @@ def pack(node, items):
 
 
 def to_block(node, prefix):
+    limited(node)
     names = [x.strip(" :") for x in [prefix] + node.get("path", []) + (node["h"] or "").split(" › ") if x and x.strip(" :")]
     names = [x for i, x in enumerate(names) if i == 0 or x != names[i - 1]]
     note = node.get("note") or ""

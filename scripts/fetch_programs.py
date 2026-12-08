@@ -18,7 +18,7 @@ from bs4 import BeautifulSoup
 
 sys.path.insert(0, os.path.dirname(__file__))
 import uwapi  # noqa: E402
-from guide_blocks import CATALOG, opt_credits, section, segments, span, table_rows, to_block  # noqa: E402
+from guide_blocks import CATALOG, aside, opt_credits, section, segments, span, table_rows, to_block  # noqa: E402
 from guide_rules import read  # noqa: E402
 
 ROOT = uwapi.ROOT
@@ -168,7 +168,12 @@ def is_college(title):
 
 # "BIOCORE 381 and 383 may count toward both ...": these courses may meet two requirements
 TWICE = re.compile(r"\b(?:counts?|used?|taken|satisf\w+|fulfill|meet|apply|count)\b.*\b(?:both|also)\b|\b(?:can|may) (?:also )?double.count|\balso (?:count|be used)", re.I)
+BOTH = re.compile(r"\b(?:fulfills?|satisf\w+|counts?|meets?)(?: for| towards?)? both\b|\bmay (?:also )?be used to fulfill the [\w ]+ requirement (?:below|above)", re.I)
 NEVER = re.compile(r"\b(?:not|cannot|only|either)\b", re.I)
+
+
+def course_ids(s):
+    return [to_id(f"{m[0].strip()} {m[1]}") for m in re.findall(r"((?:[A-Z&]+ ?)+(?:/(?:[A-Z&]+ ?)+)*) (\d{3})\b", s)]
 
 
 def shared(node, prog):
@@ -180,7 +185,7 @@ def shared(node, prog):
             for s in re.split(r"(?<=[.;])\s+", x):
                 if not TWICE.search(s) or NEVER.search(s) or re.search(r"universit|college|general education", s, re.I):
                     continue
-                ids = [to_id(f"{m[0].strip()} {m[1]}") for m in re.findall(r"((?:[A-Z&]+ ?)+(?:/(?:[A-Z&]+ ?)+)*) (\d{3})\b", s)]
+                ids = course_ids(s)
                 if ids:
                     prog.setdefault("twice", []).extend(i for i in ids if i not in prog.get("twice", []))
                 else:       # "Chronological Breadth courses may also count toward ...": the first list named is free
@@ -219,6 +224,19 @@ def parse_program(html, path):
             prog["blocks"].append(b)
     for top in tree:
         shared(top, prog)
+    for s in re.split(r"(?<=[.;])\s+", " ".join(clean(dd.get_text()) for dd in soup.select("dl.sc_footnotes dd"))):
+        if BOTH.search(s) and not NEVER.search(s):
+            prog["twice"] = list(dict.fromkeys(prog.get("twice", []) + course_ids(s)))
+    opts = [o for b in prog["blocks"] for i in b["items"] for o in i["o"]]
+    topics = {}
+    for o in opts:
+        if BOTH.search(o["t"]):
+            prog["twice"] = list(dict.fromkeys(prog.get("twice", []) + o["i"] + [x for ids in o.get("and", []) for x in ids]))
+        if aside(o["t"]):
+            topics.setdefault(o["i"][0], set()).add(aside(o["t"]))
+    for o in opts:      # one number under several topics: the number is no proof
+        if len(topics.get(o["i"][0], ())) > 1 and o["t"].endswith(")"):
+            o["chk"] = 1
     # "COMP SCI courses may only fulfill one COMP SCI major requirement area": kept for pages that do not know `x`
     if re.search(r"may only fulfill one [A-Z ]*major requirement area", soup.get_text(" ")):
         fam = next((b["h"].split(" › ")[0] for b in prog["blocks"] if b["h"].startswith("Advanced")), None)
