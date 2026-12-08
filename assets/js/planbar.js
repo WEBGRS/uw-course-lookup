@@ -15,8 +15,8 @@ export function render() {
   const gpa = gw.length ? gw.reduce((a, c) => a + c.gpa * crMin(c), 0) / gw.reduce((a, c) => a + crMin(c), 0) : null;
   const br = [...new Set(L.flatMap((c) => c.br))].map(brName);
   bar.innerHTML = `<div class="facts"><span>${t("planSaved", L.length)}</span><span>${t("planCr", cr % 1 ? cr.toFixed(1) : cr)}</span>${gpa != null ? `<span class="gp">${t("planGpa", gpa.toFixed(2))}</span>` : ""}${br.length ? `<span class="br">${esc(t("planBr", br.join(", ")))}</span>` : ""}</div>
-    <div class="acts"><button class="btn" id="pShow">${esc(t("showSaved"))}</button><button class="btn" id="pCmp"${L.length < 2 ? " disabled" : ""}>${esc(t("compare"))}</button><button class="btn primary" id="pPlan">${esc(t("tabPlan"))}</button><button class="btn" id="pClear">${esc(t("clearSaved"))}</button></div>`;
-  $("#pShow").onclick = () => { $("#fSaved").checked = !$("#fSaved").checked; location.hash = "#/courses"; $("#fSaved").dispatchEvent(new Event("change")); };
+    <div class="acts"><button class="btn" id="pShow">${esc(t(app.tab === "courses" && $("#fSaved").checked ? "showAllSaved" : "showSaved"))}</button><button class="btn" id="pCmp"${L.length < 2 ? " disabled" : ""}>${esc(t("compare"))}</button><button class="btn primary" id="pPlan">${esc(t("tabPlan"))}</button><button class="btn" id="pClear">${esc(t("clearSaved"))}</button></div>`;
+  $("#pShow").onclick = () => { $("#fSaved").checked = app.tab !== "courses" || !$("#fSaved").checked; location.hash = "#/courses"; $("#fSaved").dispatchEvent(new Event("change")); };
   $("#pCmp").onclick = () => openCompare([...plan.must]);
   $("#pPlan").onclick = () => { location.hash = "#/plan"; };
   $("#pClear").onclick = () => { plan.must.clear(); plan.save(); $("#fSaved").checked = false; $("#fSaved").dispatchEvent(new Event("change")); import("./core.js").then((m) => m.emit("plan")); };

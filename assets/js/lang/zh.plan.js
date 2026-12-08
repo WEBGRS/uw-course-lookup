@@ -91,6 +91,7 @@ export default {
   why_empty: "还没有要排的课。先加一门课，或者选好专业并勾选「用剩余要求自动补满学分」。",
   why_credits: (have, lo) => `最多只能排到 ${have} 学分，不到 ${lo}。降低目标或放宽限制。`,
   why_over: (have, hi) => `已选的课共 ${have} 学分，超过上限 ${hi}。调高上限，或去掉一门。`,
+  showAllSaved: "显示全部",
   needTerm: "这个学期的上课时间还没公布。",
   planSummary: (n, c) => `${n} 门课 · ${c} 学分`,
     toastAdded: (c) => `已把 ${c} 加入课表`, toastRemoved: (c) => `已从课表移除 ${c}`, toastAddedN: (n) => `已把 ${n} 门课加入课表`,
