@@ -46,13 +46,13 @@ export async function render() {
   if ((INS.campus_trend || []).length > 4) {
     h += panel(t("p5"), t("p5l"), lineChart([{ name: "", color: "var(--series)", points: INS.campus_trend.map((x) => ({ x: termYear(x.term), y: x.gpa, label: `<b>${termLabel(x.term)}</b><br>GPA ${x.gpa.toFixed(3)} · ${fmt(x.graded)}` })) }], { w: 1080, h: 240, label: t("p5"), notes: [{ x: termYear(1204), text: t("pandemic") }] }), true);
   }
-  const tcols = [[t("thCourse"), (r) => `<b>${esc(r.code)}</b> <span class="muted small">${esc(r.title)}</span>`], ["GPA", (r) => f2(r.gpa), 1], [t("thPerYr"), (r) => trendTxt(r.trend), 1]];
+  const tcols = [[t("thCourse"), (r) => `<a class="plain" href="#/c/${esc(r.code.replace(/ /g, "-"))}"><b>${esc(r.code)}</b></a> <span class="muted small">${esc(r.title)}</span>`], ["GPA", (r) => f2(r.gpa), 1], [t("thPerYr"), (r) => trendTxt(r.trend), 1]];
   h += panel(t("p6"), t("p6l"), courseTable(INS.rising || [], tcols));
   h += panel(t("p7"), t("p7l"), courseTable(INS.falling || [], tcols));
   h += panel(t("p8"), t("p8l"), courseTable(INS.popular_and_tough || [], [tcols[0], ["GPA", (r) => f2(r.gpa), 1], [t("rDF"), (r) => (r.pct_df * 100).toFixed(1) + "%", 1]]));
   h += panel(t("p9"), t("p9l"), courseTable(INS.quiet_high_gpa || [], [tcols[0], ["GPA", (r) => f2(r.gpa), 1], [t("thN"), (r) => fmt(r.graded), 1]]));
   h += panel(t("p10"), t("p10l"), `<table><thead><tr><th>${esc(t("thSubj"))}</th><th class="r">${esc(t("thCourses"))}</th><th class="r">${esc(t("thMent"))}</th><th class="r">GPA</th></tr></thead><tbody>` +
-    (INS.by_subject || []).map((s) => `<tr data-subj="${esc(s.subject)}"><td><b>${esc(s.subject)}</b></td><td class="r">${esc(s.courses)}</td><td class="r">${esc(s.mentions ?? "<3")}</td><td class="r">${f2(s.gpa)}</td></tr>`).join("") + "</tbody></table>", true);
+    (INS.by_subject || []).map((s) => `<tr data-subj="${esc(s.subject)}"><td><a class="plain" href="#/courses"><b>${esc(s.subject)}</b></a></td><td class="r">${esc(s.courses)}</td><td class="r">${esc(s.mentions ?? "<3")}</td><td class="r">${f2(s.gpa)}</td></tr>`).join("") + "</tbody></table>", true);
   view.innerHTML = h + "</div>";
 }
 
@@ -60,6 +60,8 @@ export function init() {
   const v = $("#v-insights");
   v.addEventListener("click", (e) => {
     if (e.target.closest("#insRetry")) { render(); return; }
+    if (e.ctrlKey || e.metaKey || e.shiftKey) return;   // a new tab
+    if (e.target.closest("a.plain")) e.preventDefault();
     const c = e.target.closest("[data-c]"); if (c) { emit("open", c.dataset.c); return; }
     const s = e.target.closest("[data-subj]"); if (s) { location.hash = "#/courses"; applyFilter({ subj: s.dataset.subj }); }
   });
