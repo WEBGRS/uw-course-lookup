@@ -168,7 +168,7 @@ select,.chk{background:var(--surface);border:1px solid var(--line);border-radius
 .d-head{position:sticky;top:0;background:var(--surface);padding:14px 22px 12px;border-bottom:1px solid var(--line-2);z-index:2}
 .d-nav{position:absolute;right:14px;top:12px;display:flex;gap:6px;align-items:center}
 .d-code{font-weight:700;font-size:13.5px;color:var(--ink-2);margin-right:44px}
-.d-title{font-size:23px;line-height:1.2;margin:3px 0 8px}
+.d-title{font-size:23px;line-height:1.2;margin:3px 44px 8px 0}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip{font-size:12px;border:1px solid var(--line);border-radius:20px;padding:2px 9px;color:var(--ink-2);background:var(--surface-2)}
 .cmp-pick{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 12px}
