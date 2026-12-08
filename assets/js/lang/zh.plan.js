@@ -93,6 +93,7 @@ export default {
   why_over: (have, hi) => `已选的课共 ${have} 学分，超过上限 ${hi}。调高上限，或去掉一门。`,
   showAllSaved: "显示全部",
   toastCleared: (n) => `已清空 ${n} 门课`, undo: "撤销",
+  programNone: "没有匹配的专业。",
   needTerm: "这个学期的上课时间还没公布。",
   planSummary: (n, c) => `${n} 门课 · ${c} 学分`,
     toastAdded: (c) => `已把 ${c} 加入课表`, toastRemoved: (c) => `已从课表移除 ${c}`, toastAddedN: (n) => `已把 ${n} 门课加入课表`,

@@ -93,6 +93,7 @@ export default {
   why_over: (have, hi) => `The courses you picked add up to ${have} credits, over your maximum of ${hi}. Raise the maximum or remove a course.`,
   showAllSaved: "Show all courses",
   toastCleared: (n) => `Removed ${n} saved ${n === 1 ? "course" : "courses"}`, undo: "Undo",
+  programNone: "No program matches.",
   needTerm: "Section times are not published for this term yet.",
   planSummary: (n, c) => `${n} course${n === 1 ? "" : "s"} · ${c} credits`,
     toastAdded: (c) => `Added ${c} to your schedule`, toastRemoved: (c) => `Removed ${c} from your schedule`, toastAddedN: (n) => `Added ${n} course${n === 1 ? "" : "s"} to your schedule`,

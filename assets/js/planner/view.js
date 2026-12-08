@@ -116,7 +116,7 @@ function pgOptions(q) {
 function pgOpen() {
   const box = $("#pgList"), inp = $("#pgInput");
   const rows = pgOptions(inp.value);
-  box.innerHTML = rows.map((p, i) => `<button type="button" role="option" id="pgo${i}" data-pg="${esc(p.id)}"${p.id === plan.program ? ' aria-selected="true"' : ""}>${esc(p.name)}</button>`).join("") || `<span class="muted pad">${esc(t("empty"))}</span>`;
+  box.innerHTML = rows.map((p, i) => `<button type="button" role="option" id="pgo${i}" data-pg="${esc(p.id)}"${p.id === plan.program ? ' aria-selected="true"' : ""}>${esc(p.name)}</button>`).join("") || `<span class="muted pad">${esc(t("programNone"))}</span>`;
   box.hidden = false; inp.setAttribute("aria-expanded", "true");
 }
 function pgClose() {
