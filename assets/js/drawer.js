@@ -23,7 +23,7 @@ export function stepCourse(d) {
 export const isOpen = () => $("#drawer").classList.contains("on");
 
 function setModal(on_) {
-  $$("body > header, body > .band, body > main, body > footer, body > .plan, body > .agent").forEach((e) => (e.inert = on_));
+  $$("body > .skip, body > .ms-sub, body > header, body > .band, body > main, body > footer, body > .plan, body > .agent").forEach((e) => (e.inert = on_));
   $("#drawer").inert = !on_;
   document.body.classList.toggle("modal", on_);
 }
