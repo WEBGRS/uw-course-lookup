@@ -69,6 +69,18 @@ test("plan route returns meeting times and counts as a detail request", async ()
   assert.equal((await get(h, "/api/plan?ids=MATH-234", OK, { RL_LIST: allow, RL_DETAIL: deny })).status, 429);
 });
 
+test("a database failure is a readable 503, not a crash", async (t) => {
+  t.mock.method(console, "error", () => {});
+  const h = createHandler(data), env = { DB: { prepare() { throw new Error("D1_ERROR: daily limit"); } }, SESSION_KEY: "k" };
+  const post = (headers) => h(new Request("https://api.test/api/session", { method: "POST", headers, body: "{}" }), env);
+  const r = await post(OK);
+  assert.equal(r.status, 503);
+  assert.equal(r.headers.get("Access-Control-Allow-Origin"), OK.Origin);
+  assert.equal(r.headers.get("Cache-Control"), "no-store");
+  assert.deepEqual(await r.json(), { error: "unavailable" });   // no database message
+  assert.equal((await post({ Origin: "https://evil.example" })).headers.get("Access-Control-Allow-Origin"), null);
+});
+
 const chat = (h, body, env = {}, headers = OK) => h(new Request("https://api.test/api/chat", { method: "POST", headers: { ...headers, "Content-Type": "application/json" }, body: typeof body === "string" ? body : JSON.stringify(body) }), env);
 const AI = (reply, seen = []) => ({ run: async (model, args) => { seen.push({ model, args }); if (reply instanceof Error) throw reply; return reply; } });
 

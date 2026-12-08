@@ -18,6 +18,11 @@ export const QUOTAS = {
   review: { human: 40, unverified: 12, ip: 80 },   // reviews and asks written
 };
 
+function isAllowed(origin, env) {
+  const allowed = env.ALLOW_ORIGINS ? env.ALLOW_ORIGINS.split(",").map((s) => s.trim()) : DEFAULT_ORIGINS;
+  return !!origin && (allowed.includes(origin) || LOCAL.test(origin));
+}
+
 export function createHandler(data, opts = {}) {
   const ix = buildIndex(data);
   const limit = { ...LIMIT, ...opts.limits };
@@ -56,16 +61,14 @@ export function createHandler(data, opts = {}) {
     return ++rec.n > limit[kind];
   }
 
-  async function handle(request, env = {}, ctx) {
+  async function route(request, env, ctx) {
     const url = new URL(request.url);
     // The admin page and its API (only where the request log exists)
     if (env.DB) {
       const adm = (await rv.admin(request, env, url)) || (await guard.handleAdmin(request, env, url));
       if (adm) return adm;
     }
-    const origin = request.headers.get("Origin");
-    const allowed = (env.ALLOW_ORIGINS ? env.ALLOW_ORIGINS.split(",").map((s) => s.trim()) : DEFAULT_ORIGINS);
-    const originOk = !!origin && (allowed.includes(origin) || LOCAL.test(origin));
+    const origin = request.headers.get("Origin"), originOk = isAllowed(origin, env);
     const sameOrigin = request.headers.get("Sec-Fetch-Site") === "same-origin";
 
     const base = {
@@ -180,6 +183,19 @@ export function createHandler(data, opts = {}) {
         }
         return fail(404, "not found");
       }
+    }
+  }
+  // The database being down or out of quota must still give the page an answer it can read
+  async function handle(request, env = {}, ctx) {
+    try { return await route(request, env, ctx); }
+    catch (e) {
+      console.error(e);
+      const origin = request.headers.get("Origin");
+      return new Response(JSON.stringify({ error: "unavailable" }), {
+        status: 503,
+        headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", Vary: "Origin", "Retry-After": "60",
+          ...(isAllowed(origin, env) ? { "Access-Control-Allow-Origin": origin } : {}) },
+      });
     }
   }
   handle.prune = guard.prune;   // daily cron
