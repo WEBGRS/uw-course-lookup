@@ -173,3 +173,9 @@ test("passing time keeps classes apart", () => {
   const must = [course("A-1", [pk("a1", "MWF", 540, 590)]), course("B-1", [pk("tight", "MWF", 590, 640), pk("loose", "MWF", 610, 660)])];
   assert.equal(solve({ must, prefs: { buffer: 15, freeDays: 0, compact: 0 } }).schedules[0].picks.find((p) => p.course === "B-1").id, "loose");
 });
+
+test("a Saturday class fits next to a Monday-to-Friday one", () => {
+  const c = (id, days) => ({ id, code: id, cr: "3", packages: [{ id, st: "O", seats: 5, s: [{ t: "LEC", n: "001", m: [[days, 540, 590, ""]], i: [] }] }] });
+  assert.equal(solve({ must: [c("A", "MTWRF"), c("B", "S")] }).ok, true);
+  assert.equal(solve({ must: [c("A", "MTW"), c("B", "RF")], prefs: { maxDays: 4 } }).ok, false);
+});

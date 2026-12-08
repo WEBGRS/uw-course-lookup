@@ -70,7 +70,8 @@ export function packagesConflict(p, q, buffer = 0, tol = 0) {
   return false;
 }
 
-export const dayCount = (picks) => new Set(picks.flatMap((p) => p.meets.map((m) => m.d))).size;
+/** Weekdays with class; a Saturday class does not use one up. */
+export const dayCount = (picks) => new Set(picks.flatMap((p) => p.meets.map((m) => m.d)).filter((d) => d < 5)).size;
 
 /** Why a package is excluded under hard preferences, or "" if it is fine. */
 function rejection(p, prefs) {
