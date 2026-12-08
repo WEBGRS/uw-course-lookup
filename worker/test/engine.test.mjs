@@ -85,6 +85,19 @@ test("paging keeps the total", () => {
   assert.ok(run({ limit: "9999" }).ids.length <= 60);
 });
 
+test("paging reaches every course, whatever the catalog size", () => {
+  const big = buildIndex({ meta: data.meta, courses: Array.from({ length: 6776 }, (_, i) => ({ id: "X-" + i, code: "X " + i, num: i, t: "x" })) });
+  const seen = new Set();
+  let shown = 0, total;
+  do {
+    const r = query(big, new URLSearchParams({ sort: "code", offset: shown }));
+    r.rows.forEach((x) => seen.add(JSON.parse(x).id));
+    shown += r.rows.length; total = r.total;
+  } while (shown < total);
+  assert.equal(shown, 6776);
+  assert.equal(seen.size, 6776);
+});
+
 test("ids restricts the result and ignores unknown ids", () => {
   assert.deepEqual(run({ ids: "MATH-234,NOPE-1,GERMAN-325", sort: "code" }).ids, ["GERMAN-325", "MATH-234"]);
 });

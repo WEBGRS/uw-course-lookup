@@ -7,7 +7,7 @@ const SHORT = { cs: "compsci", compsci: "compsci", stats: "stat", ece: "ece", po
 
 export const SORT_KEYS = ["m", "gpa", "gpaL", "pa", "tr", "tl", "sp", "rd", "en", "code"];
 export const LENS_KEYS = ["easy", "intro", "instr", "harder", "easier", "open", "reddit"];
-export const LIMITS = { rows: 60, offset: 6400, ids: 60, compare: 8, plan: 40 };
+export const LIMITS = { rows: 60, ids: 60, compare: 8, plan: 40 };
 
 const nz = (v, d) => (v == null ? d : v);
 const size = (c) => c.en || c.sz || 0;  // this term's enrollment, else the kept term's
@@ -174,7 +174,7 @@ export function query(ix, params) {
   const now = g("now") === "1";
   const idSet = g("ids") ? new Set(g("ids").split(",").slice(0, LIMITS.ids).map((s) => ix.ids.get(s)).filter((v) => v != null)) : null;
   const match = makeMatcher(ix, g("q"));
-  const offset = int(g("offset"), 0, 0, LIMITS.offset);
+  const offset = int(g("offset"), 0, 0, ix.n);
   const limit = int(g("limit"), LIMITS.rows, 1, LIMITS.rows);
 
   const order = ix.order[sort], C = ix.C;
