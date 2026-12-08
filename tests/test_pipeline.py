@@ -468,6 +468,54 @@ class GuideRuleTests(unittest.TestCase):
         rows = self.table("> Complete 18 credits from:", *(f"FRENCH 4{i:02d}|3" for i in range(12)))
         self.assertEqual([b["rule"]["t"] for b in self.blocks(cap, "<h3>Electives</h3>", rows) + self.blocks("<h3>Electives</h3>", rows)], ["info", "cr"])
 
+    def test_option_required_for_this_major(self):
+        node = {"t": "g", "n": 1, "h": "Analytics", "g": [{"t": "all", "h": "Option 1", "items": []}, {"t": "all", "h": "Option 2 (Required for Testing Majors)", "items": []}]}
+        self.assertEqual([fp.own_option(node, name)["t"] for name in ("Testing, BS", "Finance, BBA")], ["all", "g"])
+
+    def test_credit_ranges_below_the_total(self):
+        rows = ["## Applied (choose 3-6 credits from the following):|3-6", "M H R 399", "M H R 434", "M H R 441", "## Electives (choose 3-6 credits from the following):|3-6", "ACCT I S 301", "FINANCE 310", "FINANCE 320"]
+        self.assertEqual([b["rule"]["t"] for b in self.blocks(self.table("## Core", "M H R 322|3", "M H R 422|3", *rows, total="15"))], ["all", "info", "info"])
+        self.assertEqual([b["rule"]["t"] for b in self.blocks(self.table("## Core", "M H R 322|3", "M H R 422|3", *rows, total="12"))], ["all", "cr", "cr"])
+
+    def test_short_lists_side_by_side_are_choices(self):
+        one, two = self.table("CIV ENGR 414|3"), self.table("CIV ENGR 442|3", "CIV ENGR 445|3")
+        self.assertEqual([b["rule"]["t"] for b in self.blocks("<h3>Design</h3><h4>Water</h4>", one, "<h4>Structures</h4>", two)], ["info", "info"])
+        self.assertEqual([b["rule"]["t"] for b in self.blocks("<h3>Technical Electives</h3><h4>Water</h4>", one, "<h4>Structures</h4>", one, "<h4>Soil</h4>", one)], ["info"] * 3)
+        self.assertEqual([b["rule"]["t"] for b in self.blocks("<h3>Prerequisites</h3><h4>Calculus</h4>", one, "<h4>Pathology</h4>", one, "<h4>Biochemistry</h4>", one)], ["all"] * 3)
+
+    def test_cap_in_a_footnote_of_the_first_paragraph(self):
+        areas = "<h3>Approaches</h3><p>1 course from each area:</p><h4>Health</h4>" + self.table("GENWS 104|3", "GENWS 521|3") + "<h4>Humanities</h4>" + self.table("GENWS 105|3", "GENWS 134|3")
+        self.assertTrue(all("req" in b for b in self.blocks("<p>All majors complete 30 credits.</p>", areas)))
+        self.assertFalse(any("req" in b for b in self.blocks("<p>All majors complete 30 credits.<sup>1</sup></p>", areas, '<dl class="sc_footnotes"><dt>1</dt><dd>A maximum of three courses designated as elementary level may apply in the major, overall.</dd></dl>')))
+
+    def test_far_too_few_credits(self):
+        cat = {"LAND-ARC-360": (1, 1), "PLANTSCI-380": (2, 2), "DS-221": (3, 3), "ZOOLOGY-101": (3, 3), "ZOOLOGY-102": (2, 2), "BOTANY-130": (5, 5)}
+        with mock.patch.dict(fp.CATALOG, {k: {"c": c, "t": "x"} for k, c in cat.items()}):
+            self.assertEqual(self.rules("> Complete two courses from:|6-7", "LAND ARC 360", "PLANTSCI 380", "DS 221", "BOTANY 130"), [{"t": "n", "n": 2, "c": 5}])
+            req = self.rules("> Select one of the following options:|9-10", "> Option 1:", "ZOOLOGY 101", "ZOOLOGY 102", "> Option 2:", "ZOOLOGY 101", "ZOOLOGY 102", "BOTANY 130")
+            self.assertEqual([g.get("c") for g in req[0]["g"]], [9, None])
+
+    def test_requirements_in_words_are_listed(self):
+        core = "<h3>Core</h3>" + self.table("## Required", "PSYCH 202|3", "PSYCH 225|4", "PSYCH 210|3")
+        b = self.blocks("<p>A minimum of 30 credits. 15 of those credits must be numbered 300 and above.</p>", core, "<h3>Electives</h3><p>Students must complete at least 3 additional credits in PSYCH.</p>",
+                        "<h3>Note on Honors</h3><p>Students must complete a thesis.</p>", "<h3>Advice</h3><p>Students may wish to see an advisor.</p>")
+        self.assertEqual([(x["h"], x["rule"]["t"]) for x in b if not x["items"]], [("Whole major", "info"), ("Electives", "info")])
+        b = self.blocks(self.table("## Elective II", "> Select one of the following:|3", "> Any COMP SCI course numbered 400 or above", "## Core", "E C E 252|3", "E C E 352|3", "E C E 353|3", total="12"))
+        self.assertEqual([len(x["items"]) for x in b], [3, 0])
+
+    def test_same_course_required_in_two_lists(self):
+        lists = "<h3>Principles</h3>" + self.table("G L E 291|4", "I SY E 313|3", total="7") + "<h3>Required Courses</h3>" + self.table("G L E 291|4", "G L E 330|3", total="7")
+        with mock.patch.dict(fp.CATALOG, {"G-L-E-291": {"c": (4, 4), "t": "x", "once": True}}):
+            self.blocks(lists)
+            self.assertEqual(self.page.get("twice"), ["G-L-E-291"])
+        self.blocks(lists)
+        self.assertNotIn("twice", self.page)
+
+    def test_course_for_two_requirements_with_credit_counted_once(self):
+        note = "<p>GEOSCI 430 may be taken to satisfy both Breadth and Communication, but the credit will only count once.</p>"
+        self.blocks("<h3>Breadth</h3>", note, self.table("GEOSCI 430|3", "GEOSCI 431|3", "GEOSCI 432|3", total="9"))
+        self.assertEqual(self.page.get("twice"), ["GEOSCI-430"])
+
 
 @unittest.skipUnless(os.path.exists(DB), "database not built")
 class DatabaseTests(unittest.TestCase):

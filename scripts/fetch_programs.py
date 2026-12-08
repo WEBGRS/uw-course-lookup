@@ -181,6 +181,9 @@ def outline(soup, h2s):
             t = clean(el.get_text())
             if t and len(t) < MAX_INTRO:
                 stack[-1][1]["body"].append(("p", t))
+                for f in footnotes(el):
+                    if re.match(r"a maximum of \w+ courses\b.*\boverall\b", f, re.I):      # "three elementary courses in the major, overall"
+                        stack[-1][1]["body"].append(("p", f))
     return out
 
 
@@ -205,7 +208,7 @@ def shared(node, prog):
             shared(x, prog)
         elif kind == "p":
             for s in re.split(r"(?<=[.;])\s+", x):
-                if not TWICE.search(s) or NEVER.search(s) or re.search(r"universit|college|general education", s, re.I):
+                if not TWICE.search(s) or NEVER.search(s.split(", but ")[0]) or re.search(r"universit|college|general education", s, re.I):
                     continue
                 ids = course_ids(s)
                 if ids:
@@ -215,6 +218,56 @@ def shared(node, prog):
                         names = [n for n in b["h"].split(" › ") if len(n) > 5]
                         if node["title"] in names and "this requirement" in s.lower() or any(s.lower().startswith(re.sub(r" courses$", "", n.lower())) for n in names):
                             b.pop("x", None)
+
+
+def required_twice(blocks):
+    """A course nobody can repeat, printed as a required row in two lists: both lists mean the same course."""
+    seen = {}
+    for b in blocks:
+        if b.get("x") == "m":
+            for i in b["items"]:
+                for o in i["o"]:
+                    alone = b["rule"]["t"] == "all" and len(i["o"]) == 1 and "and" not in o
+                    for ids in [o["i"]] + o.get("and", []):
+                        seen.setdefault(min(ids), []).append(alone)
+    return [c for c, rows in seen.items() if len(rows) == 2 and all(rows) and CATALOG.get(c, {}).get("once")]
+
+
+def own_option(node, name):
+    """"Option 2 (Required for Actuarial Science Majors)": the other options are not open to this major."""
+    if node["t"] != "g" or node["n"] != 1:
+        return node
+    for kid in node["g"]:
+        m = re.search(r"\(required for (.+?) majors?\)", kid["h"] or "", re.I)
+        if m and m.group(1).lower() in name.lower():
+            return {**node, **kid, "h": " › ".join(x for x in (node["h"], kid["h"]) if x), "note": node.get("note") or ""}
+    return node
+
+
+# Headings with text instead of a table: "Electives: additional PSYCH courses"
+DUTY = re.compile(r"^(?:[\w ]*\bstudents |[\w ]*\bmajors )?must\b|^(?:complete|select)\b|^at least \d|^additional [A-Z& ]+ courses|\bmust (?:complete|be fulfilled|create|take|participate)\b|^any course with\b|\bmajors must complete\b", re.I)
+NO_DUTY = re.compile(r"residen|quality|gpa|honors|thesis|advis|\bnotes?\b|options?\b|free elective|electives for the degree|other college|develop|approval|select(?:ion|ing)\b|substitution|expectations|areas of concentration|career", re.I)
+# Sentences on the whole major that no list shows
+WHOLE = re.compile(r"\bone of (?:the|these)(?: following)? (?:major |named )?options\b|\bone named option\b|\bof those credits must be numbered\b|^\d\d credits from:$|^\d\d credits the major\b|^a minimum of \d\d credits in the major is required|^complete \d\d credits of [\w ]+ from these options", re.I)
+
+
+def has_table(node):
+    return any(kind in ("t", "d") or kind == "h" and has_table(x) for kind, x in node["body"])
+
+
+def in_words(node, path=()):
+    """[(heading, text)] of requirements the Guide only describes."""
+    out = []
+    for kind, x in node["body"]:
+        if kind == "p":
+            out += [(" › ".join(path) or "Whole major", s) for s in re.split(r"(?<=[.;])\s+", x) if WHOLE.search(s) and not re.search(r"^declare\b|\binstead of\b|\bmay\b|\bencouraged\b", s, re.I)]
+        elif kind == "h" and has_table(x):
+            out += in_words(x, (*path, x["title"]))
+        elif kind == "h" and not NO_DUTY.search(x["title"]):
+            text = " ".join(dict.fromkeys(t for k, t in x["body"] if k == "p"))
+            if DUTY.search(text) or text and re.search(r"class requirement$", x["title"], re.I):
+                out.append((" › ".join((*path, x["title"].strip(" :"))), text))
+    return out
 
 
 def requirements_part(html):
@@ -240,6 +293,7 @@ def parse_program(html, path):
     for top in tree:
         major = re.search(r"major|requirements for", top["title"], re.I) and not is_college(top["title"])
         for n in section(top, table_segments, details, top=True):
+            n = own_option(n, prog["name"])
             n["path"] = n.get("path", [])[1:]
             b = to_block(n, "" if major else top["title"])
             if (b["rule"]["t"] != "info" or "req" in b) and not n.get("free"):
@@ -249,10 +303,17 @@ def parse_program(html, path):
             for text, h in [(x, b["h"]) for x in n.get("also", [])] + [(x, top_h) for x in n.get("rest", [])]:
                 prog["blocks"].append({"h": ("" if h == "Requirements" and text in n.get("rest", []) else h + " › ") + re.split(r"(?<=[a-z0-9])\. ", text)[0], "rule": {"t": "info"}, "note": text, "items": []})
     for top in tree:
+        for h, text in [] if is_college(top["title"]) else in_words(top):
+            if not any(b["h"].startswith(h) and (b["note"] == text or h != "Whole major" and not b["items"]) for b in prog["blocks"]):
+                prog["blocks"].append({"h": h, "rule": {"t": "info"}, "note": text, "items": []})
+    for top in tree:
         shared(top, prog)
     for s in re.split(r"(?<=[.;])\s+", " ".join(clean(dd.get_text()) for dd in soup.select("dl.sc_footnotes dd"))):
-        if BOTH.search(s) and not NEVER.search(s):
+        if BOTH.search(s) and not NEVER.search(s.split(", but ")[0]) and course_ids(s):
             prog["twice"] = list(dict.fromkeys(prog.get("twice", []) + course_ids(s)))
+    same = required_twice(prog["blocks"])
+    if same:
+        prog["twice"] = list(dict.fromkeys(prog.get("twice", []) + same))
     opts = [o for b in prog["blocks"] for i in b["items"] for o in i["o"]]
     topics = {}
     for o in opts:
