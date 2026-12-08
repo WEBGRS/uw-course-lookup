@@ -32,7 +32,7 @@ export function pickRequired(statuses, rows, prefer = new Set(), exclude = new S
     const left = (x.left ? x.left[x.item.o.indexOf(o)] : parts(o)).filter(open);
     for (const ids of left) {
       chosen.add(ids[0]);
-      picks.push({ id: ids[0], ids, t: o.t, cr: crNum(o.c) / parts(o).length, block: s.index, blockName: s.block.h.split(" › ").pop(), kind, user: ids.some((id) => prefer.has(id)) });
+      picks.push({ id: ids[0], ids, t: o.t, cr: o.c ? crNum(o.c) / parts(o).length : 3, block: s.index, blockName: s.block.h.split(" › ").pop(), kind, user: ids.some((id) => prefer.has(id)) });
     }
   };
   const live = statuses.filter((s) => s.counted && !s.planned);
