@@ -4,6 +4,9 @@ import { api } from "../core.js";
 export const PLAN_DATA = {};   // primary id -> {code, t, cr, gpa, prq, br, ins, pk}
 const ALIAS = {};              // any requested id -> primary id (or "" when the server has nothing)
 
+/** The server has been asked about this id. */
+export const asked = (id) => id in ALIAS;
+
 export async function loadPlanData(ids) {
   const need = [...new Set(ids)].filter((id) => !(id in ALIAS));
   for (let i = 0; i < need.length; i += 40) {

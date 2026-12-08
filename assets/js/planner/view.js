@@ -2,7 +2,7 @@
 import { $, esc, f2, pct, fmt, api, app, plan, rec, primaryId, ROW, fill, loadRows, on, emit, BASE, sameName, store, toast } from "../core.js";
 import { strip } from "../charts.js";
 import { t, LANG, termNow, termLabel, brName } from "../i18n.js";
-import { loadPlanData, planOf } from "./data.js";
+import { loadPlanData, planOf, asked } from "./data.js";
 import { DEFAULT_PREFS, fmtRange, daysText, DAY_LETTERS, swapOptions, scoreSchedule, describe } from "./schedule.js";
 import { parseTranscript, statusOf, progress, candidatesFrom, blockCaps, prereqRisk } from "./degree.js";
 import { calendarHtml, buildICS, COLORS } from "./calendar.js";
@@ -661,7 +661,7 @@ export async function init() {
     d.open ? S.open.add(bi) : S.open.delete(bi);
     if (d.open && S.program) {
       const ids = S.program.blocks[bi].items.flatMap((i) => i.o.map((o) => o.i[0]));
-      loadPlanData(ids).then(() => { if (S.open.has(bi)) { const keep = new Set(S.open); renderReqs(); S.open = keep; } }).catch(() => {});
+      if (!ids.every(asked)) loadPlanData(ids).then(renderReqs).catch(() => {});   // a redraw reopens the panel and lands here again
     }
   }, true);
   root.addEventListener("click", async (e) => {
