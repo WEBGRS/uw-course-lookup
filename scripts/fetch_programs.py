@@ -133,7 +133,7 @@ def settle(head, parts):
     if len(parts) == 1 and ruled and not (rule and rule["t"] == "n"):
         return parts
     if ruled or (len(parts) > 1 and (any(OPTION.search(p["title"] or p["note"]) for p in parts) or re.search(r"\beach\b", head["title"] + head["note"], re.I))):
-        opts = any(re.search(r"options?", p["title"] + p["note"], re.I) for p in [head, *parts])
+        opts = any(re.search(r"\boptions\b|\boption [1-9a-d]\b", p["title"] + p["note"], re.I) for p in [head, *parts])
         for p in parts:   # options inside options: keep the rules that stand alone, show the rest as suggestions
             if not p["rule"] or p is head or opts:
                 p["rule"] = {"t": "info"}
@@ -234,7 +234,7 @@ def parse_table(tbl, heading, intro):
     return blocks
 
 
-CORE = re.compile(r"^(?!.*(additional|elective)).*(core|required)", re.I)
+CORE = re.compile(r"^(?!.*\b(additional|elective|option)).*\b(core|required)\b", re.I)
 
 
 def siblings(blocks):
