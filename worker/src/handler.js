@@ -56,7 +56,7 @@ export function createHandler(data, opts = {}) {
     return ++rec.n > limit[kind];
   }
 
-  return async function handle(request, env = {}, ctx) {
+  async function handle(request, env = {}, ctx) {
     const url = new URL(request.url);
     // The admin page and its API (only where the request log exists)
     if (env.DB) {
@@ -181,7 +181,9 @@ export function createHandler(data, opts = {}) {
         return fail(404, "not found");
       }
     }
-  };
+  }
+  handle.prune = guard.prune;   // daily cron
+  return handle;
 }
 
 export { LIMITS };

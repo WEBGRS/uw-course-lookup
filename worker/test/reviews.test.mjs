@@ -243,3 +243,20 @@ test("without a database the review routes do not exist", async () => {
   const r = await h(new Request("https://api.test/api/reviews?course=MATH-234", { headers: ORIGIN }), {});
   assert.equal(r.status, 404);
 });
+
+test("the daily clean-up drops old request-log rows and old sessions", async () => {
+  const sql = new DatabaseSync(":memory:");
+  sql.exec(SCHEMA);
+  const now = Date.now(), old = now - 181 * 86_400_000;
+  for (const ts of [old, now]) {
+    sql.prepare("INSERT INTO events (site, ts, day, kind) VALUES ('courses', ?, 'd', 'list')").run(ts);
+    sql.prepare("INSERT INTO sessions (site, sid, ts) VALUES ('courses', ?, ?)").run("s" + ts, ts);
+    sql.prepare("INSERT INTO sessions (site, sid, ts) VALUES ('housing', ?, ?)").run("s" + ts, ts);
+  }
+  const stmt = (q, a = []) => ({ bind: (...x) => stmt(q, x), run: () => sql.prepare(q).run(...a) });
+  await createHandler(data).prune({ DB: { prepare: (q) => stmt(q), batch: async (l) => l.map((s) => s.run()) } });
+  const count = (q) => sql.prepare(q).get().n;
+  assert.equal(count("SELECT COUNT(*) n FROM events"), 1);
+  assert.equal(count("SELECT COUNT(*) n FROM sessions WHERE site = 'courses'"), 1);
+  assert.equal(count("SELECT COUNT(*) n FROM sessions WHERE site = 'housing'"), 2);   // other sites' rows are theirs to clean
+});
