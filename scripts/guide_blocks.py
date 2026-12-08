@@ -303,9 +303,30 @@ def heads_of(seg):
     return " › ".join(t.strip(" :") for t in title), {**r, "ok": ok}, hrs, " ".join(note + seg["open"])
 
 
+def spread(segs):
+    """'Complete three courses' over lists that ask for one and two, or '10 credits' over two lists: the lists keep their own rules."""
+    own = any(o.get("c") for s in segs for i in s["items"] for o in i["o"])
+    for i, s in enumerate(segs):
+        if len(s["heads"]) != 2 or s["heads"][0]["lvl"] != 1 or s["heads"][1]["lvl"] != 2 or s["heads"][0]["opt"]:
+            continue
+        top, kids = s["heads"][0], [s]
+        for x in segs[i + 1:]:
+            if not x["heads"] or x["heads"][0]["lvl"] == 1:
+                break
+            kids.append(x)
+        subs = [k["heads"][-1] for k in kids]
+        if len(kids) < 2 or not all(k["items"] and h["lvl"] == 2 and h["r"]["k"] == "n" and h["r"]["ok"] for k, h in zip(kids, subs)) or any(len(k["heads"]) > 1 for k in kids[1:]):
+            continue
+        if top["r"]["k"] == "n" and top["r"]["ok"] and top["r"]["n"] == sum(h["r"]["n"] for h in subs):
+            s["heads"][0] = top = {**top, "r": {"k": None, "ok": True}, "text": re.sub(r"\s*\([^()]*\):?$", "", top["text"])}
+        if top["hrs"] and not top["r"]["k"] and not own and not any(h["hrs"] for h in subs):
+            s["heads"][0] = {**top, "hrs": None}
+
+
 def table_nodes(segs, total):
     """Nodes of one table. Group rules inside the table are resolved here."""
     out, area, bad, i = [], "", False, 0
+    spread(segs)
     while i < len(segs):
         s = segs[i]
         first = s["heads"][0] if s["heads"] else None
@@ -365,12 +386,14 @@ def table_nodes(segs, total):
             continue
         i += 1
         if not s["items"]:
+            if out and out[-1].get("area") == area != "" and len(s["heads"]) == 1 and first["lvl"] == 3 and first["hrs"]:      # "Another PL PATH course: 3" after the required rows
+                out[-1].setdefault("also", []).append(first["text"])
             continue
         t, r, hrs, note = heads_of(s)
         if bad:
             r = {**r, "ok": False}
         t = " › ".join(dict.fromkeys(x for x in ([] if t.startswith(area) else [area]) + [t] if x))
-        out.append({**leaf(s["items"], r, t, bool(s["open"]), hrs, note), "headed": bool(s["heads"])})
+        out.append({**leaf(s["items"], r, t, bool(s["open"]), hrs, note), "headed": bool(s["heads"]), "area": area})
     for n in out:
         n["total"] = total
     return out
