@@ -56,6 +56,7 @@ export default {
   importHelp: "上传 unofficial transcript 或 DARS（PDF 或文本），也可以直接粘贴。内容不会离开你的浏览器。",
   importPaste: "…或把文字粘贴在这里", importChoose: "选择文件", importRead: "识别", importApply: "使用",
   importFound: (d, i) => `识别到 ${d} 门已修${i ? `、${i} 门在读` : ""}。`, importNone: "没找到课程。粘贴文字，或写成 “cs 300, math 221”。",
+  importUnknown: (l) => `没认出：${l}`,
   importFailed: (n) => `${n} 门未通过（已忽略）`, importPdfError: "读不了这个 PDF，请粘贴它的文字。",
   taken: "已修", inProgress: "在读", add: "添加", added: "已添加", remove: "移除",
   reqDone: (a, b) => `${b} 项要求已满足 ${a} 项`, reqUnit: (u, h, n) => (u === "credits" ? `${h} / ${n} 学分` : `${h} / ${n}`),

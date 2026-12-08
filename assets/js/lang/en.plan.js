@@ -56,6 +56,7 @@ export default {
   importHelp: "Upload your unofficial transcript or DARS (PDF or text), or paste it. Nothing leaves your browser.",
   importPaste: "…or paste the text here", importChoose: "Choose a file", importRead: "Read", importApply: "Use these",
   importFound: (d, i) => `Found ${d} completed${i ? ` and ${i} in progress` : ""}.`, importNone: "No courses found. Paste the text or a list like “cs 300, math 221”.",
+  importUnknown: (l) => `Not recognized: ${l}`,
   importFailed: (n) => `${n} not passed (ignored)`, importPdfError: "Couldn't read that PDF. Paste its text instead.",
   taken: "Taken", inProgress: "In progress", add: "Add", added: "Added", remove: "Remove",
   reqDone: (a, b) => `${a} of ${b} requirements met`, reqUnit: (u, h, n) => (u === "credits" ? `${h} of ${n} credits` : `${h} of ${n}`),

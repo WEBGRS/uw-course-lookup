@@ -63,19 +63,24 @@ export function parseTranscript(text, designations) {
     }
   });
   if (!out.structured) hits.forEach((m) => { const ids = expand(m[1].replace(/\s+/g, " "), m[2]); ids.forEach((id) => out.done.add(id)); note("done", ids); });
-  if (!out.structured && !hits.length) {  // loose list: "cs 300, stats 240"
-    for (const m of flat.matchAll(/\b(\d{3})\b/g)) {
+  const unknown = [];
+  if (!out.structured) {  // typed list: "cs 300, stats 240"
+    const read = (m) => hits.some((h) => m.index >= h.index && m.index < h.index + h[0].length);
+    for (const m of flat.matchAll(/(?<!\d)(\d{3})(?!\d)/g)) {
+      if (read(m)) continue;
       const words = flat.slice(Math.max(0, m.index - 24), m.index).toUpperCase().match(/[A-Z]+/g) || [];
-      for (let n = Math.min(3, words.length); n >= 1; n--) {  // longest subject first: "COMP SCI" before "SCI"
+      let found = false;
+      for (let n = Math.min(3, words.length); n >= 1 && !found; n--) {  // longest subject first: "COMP SCI" before "SCI"
         const raw = words.slice(-n).join(" ");
         const subj = SHORT[raw.replace(/ /g, "")] || (designations.includes(raw) ? raw : null);
-        if (subj) { out.done.add(toId(`${subj} ${m[1]}`)); note("done", [toId(`${subj} ${m[1]}`)]); break; }
+        if (subj) { found = true; out.done.add(toId(`${subj} ${m[1]}`)); note("done", [toId(`${subj} ${m[1]}`)]); }
       }
+      if (!found && words.length) unknown.push(`${words[words.length - 1]} ${m[1]}`);
     }
   }
   for (const id of out.failed) if (out.done.has(id)) out.failed.delete(id);  // retaken and passed
   const sum = (list) => list.reduce((a, ids) => a + (cr.get(ids[0]) || 0), 0);
-  return { done: [...out.done], ip: [...out.ip].filter((id) => !out.done.has(id)), failed: [...out.failed], mentions: out.mentions,
+  return { done: [...out.done], ip: [...out.ip].filter((id) => !out.done.has(id)), failed: [...out.failed], unknown: [...new Set(unknown)], mentions: out.mentions,
     doneGroups: [...groups.done.values()], ipGroups: [...groups.ip.values()].filter((ids) => !ids.some((id) => out.done.has(id))),
     creditOf: Object.fromEntries(cr),
     credits: out.structured ? { done: sum([...groups.done.values()]), ip: sum([...groups.ip.values()].filter((ids) => !ids.some((id) => out.done.has(id)))) } : null };

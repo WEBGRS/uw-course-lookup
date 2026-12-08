@@ -536,8 +536,9 @@ function draftHtml() {
   const chips = (arr, kind) => arr.map((g, i) => `<span class="pill sm">${esc(idText(g[0]))}${g.length > 1 ? esc(" = " + g.slice(1).map(idText).join(", ")) : ""}<button data-dr="${kind}:${i}" aria-label="${esc(t("remove"))} ${esc(idText(g[0]))}">×</button></span>`).join("");
   return `<div class="draft"><p>${esc(t("importFound", d.done.length, d.ip.length))}${d.failed.length ? ` <span class="muted">${esc(t("importFailed", d.failed.length))}</span>` : ""}</p>
     ${d.done.length ? `<div class="label">${esc(t("taken"))}</div><div class="chips-row">${chips(d.done, "done")}</div>` : ""}
-    ${d.ip.length ? `<div class="label">${esc(t("inProgress"))}</div><div class="chips-row">${chips(d.ip, "ip")}</div>` : ""}</div>`;
+    ${d.ip.length ? `<div class="label">${esc(t("inProgress"))}</div><div class="chips-row">${chips(d.ip, "ip")}</div>` : ""}${unknownHtml()}</div>`;
 }
+const unknownHtml = () => ((S.draft.unknown || []).length ? `<p class="warn">${esc(t("importUnknown", S.draft.unknown.slice(0, 12).join(", ")))}</p>` : "");
 
 function openImport() {
   S.draft = { done: [...plan.done].map((id) => [id]), ip: [...plan.ip].map((id) => [id]), failed: [], creditOf: { ...plan.creditOf } };
@@ -555,8 +556,8 @@ function openImport() {
 function readImport() {
   const txt = $("#impText").value;
   const r = parseTranscript(txt, app.designations);
-  S.draft = { done: r.doneGroups, ip: r.ipGroups, failed: r.failed, creditOf: r.creditOf || {} };
-  $("#impDraft").innerHTML = r.done.length || r.ip.length ? draftHtml() : `<p class="muted">${esc(t("importNone"))}</p>`;
+  S.draft = { done: r.doneGroups, ip: r.ipGroups, failed: r.failed, unknown: r.unknown, creditOf: r.creditOf || {} };
+  $("#impDraft").innerHTML = r.done.length || r.ip.length ? draftHtml() : `<p class="muted">${esc(t("importNone"))}</p>${unknownHtml()}`;
 }
 
 /* ── Wiring ───────────────────────────────────────────────────────────── */

@@ -188,3 +188,9 @@ test("\"ECON 101 & ECON 102\" needs both courses, and the plan asks for the miss
   assert.deepEqual(pickRequired(statusOf(prog, new Set()), new Map([["ECON-101", { gpa: 4 }]])).map((p) => p.id), ["ECON-101", "ECON-102"]);
   assert.deepEqual(pickRequired(half, new Map([["ECON-101", { gpa: 4 }]])).map((p) => p.id), ["ECON-102"]);
 });
+
+test("a typed list may mix shorthand and official subjects, and says what it could not read", () => {
+  const r = parseTranscript("CS 300, MATH 221, STATS 240, foo 999", ["COMP SCI", "STAT", "MATH"]);
+  assert.deepEqual(r.done.sort(), ["COMP-SCI-300", "MATH-221", "STAT-240"]);
+  assert.deepEqual(r.unknown, ["FOO 999"]);
+});
