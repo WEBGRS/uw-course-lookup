@@ -320,3 +320,8 @@ details.req.met .req-title{color:var(--ink-3)}
 /* Weekday buttons stay round */
 .day-btn{flex:none}
 .fgrid .field:has(.days){grid-column:span 2}
+/* Route form: one line of controls, the hint hangs below, room for the longest choice */
+.road-ctl{gap:26px 16px;margin-bottom:26px}
+.road-ctl .field{position:relative}
+.road-ctl .field .hint{position:absolute;top:100%;left:0;margin-top:3px;white-space:nowrap}
+.road-ctl .field:first-child{grid-column:span 2}
