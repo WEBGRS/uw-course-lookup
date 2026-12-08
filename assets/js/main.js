@@ -35,6 +35,7 @@ function staticLang() {
 }
 function applyLang() {
   staticLang();
+  if (!app.meta) { if ($("#retry")) bootError(); return; }
   $("#foot").innerHTML = `<p>${esc(t("foot"))} <a href="#/about">${esc(t("tabAbout"))}</a> · <a href="https://github.com/WEBGRS/uw-course-lookup" target="_blank" rel="noopener">${esc(t("src"))}</a></p>`;
   courses.localize();
   resetBand();
@@ -80,14 +81,15 @@ on("not-found", (id) => {
 initSync();
 
 /* ── Boot ────────────────────────────────────────────────── */
+function bootError() {
+  $("#list").innerHTML = `<div class="empty">${esc(t("apiError"))} <button class="btn" id="retry">${esc(t("retry"))}</button></div>`;
+  $("#retry").onclick = boot;
+}
 async function boot() {
   staticLang();
   if (!app.meta) $("#list").innerHTML = courses.skeleton();
   try { app.meta = await api("/api/meta"); }
-  catch {
-    $("#list").innerHTML = `<div class="empty">${esc(t("apiError"))} <button class="btn" id="retry">${esc(t("retry"))}</button></div>`;
-    $("#retry").onclick = boot; return;
-  }
+  catch { bootError(); return; }
   const m = app.meta;
   app.term = +m.term; app.campusDist = m.campusDist; app.campusTotal = m.campusDist.reduce((a, b) => a + b, 0);
   app.first = m.first; app.campusGpa = m.campusGpa; app.designations = m.designations || []; app.insights = { campus_gpa: m.campusGpa };
