@@ -161,7 +161,7 @@ test("every shipped program parses into blocks the status code understands", { s
   assert.equal(byName("Electives").have, 0);   // 540 is already spent on Applications
   for (const e of idx) {
     const p = JSON.parse(readFileSync(new URL(`../../assets/programs/${e.id}.json`, import.meta.url), "utf8"));
-    assert.ok(p.blocks.length > 0 && p.blocks.every((b) => b.items.length > 0 && b.items.every((i) => i.o.length && i.o[0].i.length)), e.id);
+    assert.ok(p.blocks.length > 0 && p.blocks.every((b) => (b.items.length > 0 || (b.rule.t === "info" && b.note)) && b.items.every((i) => i.o.length && i.o[0].i.length)), e.id);
     statusOf(p, new Set(), new Set());
   }
 });
@@ -206,4 +206,76 @@ test("every program has its own file, and none requires more than 130 credits", 
     assert.ok(cr <= 130, `${e.id}: ${cr}`);
   }
   assert.deepEqual(load("economics-bs").blocks.find((b) => /Two Core ECON/.test(b.h)).rule, { t: "n", n: 2 });
+});
+
+/* ── Choose-N, credit and group requirements ─────────────────────────── */
+const opt = (id, c = "3", more = {}) => ({ o: [{ i: id.split("="), t: id, c, ...more }] });
+const group = (req, ids, more = {}) => ({ h: "G", rule: { t: "info" }, req, note: "", items: ids.map((x) => (typeof x === "string" ? opt(x) : x)), ...more });
+const one = (b, done, ip, credits, more = {}) => { const s = statusOf({ blocks: [b], ...more }, new Set(done), new Set(ip || []), credits)[0]; return [s.have, s.need, s.unit, s.met]; };
+
+test("options: one complete option is needed, not pieces of two", () => {
+  const b = group({ t: "g", n: 1, g: [{ t: "all", k: [0, 2], h: "Option 1" }, { t: "all", k: [2, 5], h: "Option 2" }] }, ["B-151", "B-152", "Z-101", "Z-102", "B-130"]);
+  assert.equal(one(b, ["B-151", "Z-101", "Z-102"])[3], false);
+  assert.equal(one(b, ["B-151", "B-152"])[3], true);
+  assert.equal(one(b, ["Z-101", "Z-102", "B-130"])[3], true);
+});
+
+test("one course from each area: a course listed in two areas fills one", () => {
+  const b = group({ t: "g", n: 2, g: [{ t: "n", n: 1, k: [0, 2] }, { t: "n", n: 1, k: [2, 4] }] }, ["A-1", "X-9", "X-9", "B-1"]);
+  assert.equal(one(b, ["X-9"])[3], false);
+  assert.equal(one(b, ["X-9", "A-1"])[3], true);
+  assert.equal(one(b, ["X-9", "B-1"])[3], true);
+});
+
+test("group totals: four courses from at least two themes, areas with a credit total", () => {
+  const ids = ["A-1", "A-2", "A-3", "A-4", "B-1", "B-2"], g = [{ t: "n", n: 1, k: [0, 4] }, { t: "n", n: 1, k: [4, 6] }];
+  const tn = group({ t: "g", n: 2, tn: 4, g }, ids), tc = group({ t: "g", n: 2, tc: 9, g }, ids);
+  assert.equal(one(tn, ["A-1", "A-2", "A-3", "A-4"])[3], false);
+  assert.equal(one(tn, ["A-1", "B-1"])[3], false);
+  assert.equal(one(tn, ["A-1", "A-2", "A-3", "B-1"])[3], true);
+  assert.equal(one(tc, ["A-1", "B-1"])[3], false);
+  assert.equal(one(tc, ["A-1", "B-1", "B-2"])[3], true);
+});
+
+test("an extra pool counts toward the total only", () => {
+  const b = group({ t: "g", n: 2, tn: 2, g: [{ t: "n", n: 1, k: [0, 2] }, { t: "n", n: 0, k: [2, 4] }] }, ["D-1", "D-2", "E-1", "E-2"]);
+  assert.equal(one(b, ["E-1", "E-2"])[3], false);
+  assert.equal(one(b, ["D-1", "E-2"])[3], true);
+  assert.equal(one(b, ["D-1", "D-2"])[3], true);
+});
+
+test("one course never counts twice inside a list, also under its cross-listed name", () => {
+  const b = { h: "L", rule: { t: "n", n: 2 }, note: "", items: [opt("A-1=B-1"), opt("B-1"), opt("C-1")] };
+  assert.deepEqual(one(b, ["A-1", "B-1"]), [1, 2, "courses", false]);
+  assert.deepEqual(one(b, ["A-1", "C-1"]), [2, 2, "courses", true]);
+});
+
+test("credits: the low end of a range, or what the transcript says", () => {
+  const b = { h: "L", rule: { t: "cr", c: 6 }, note: "", items: [opt("A-1", "1-3"), opt("A-2", "3")] };
+  assert.deepEqual(one(b, ["A-1", "A-2"]), [4, 6, "credits", false]);
+  assert.equal(one(b, ["A-1", "A-2"], [], { "A-1": 3 })[3], true);
+  const both = { h: "L", rule: { t: "n", n: 2, c: 6 }, note: "", items: [opt("A-1", "2"), opt("A-2", "3"), opt("A-3", "3")] };
+  assert.equal(one(both, ["A-1", "A-2"])[3], false);
+  assert.equal(one(both, ["A-2", "A-3"])[3], true);
+});
+
+test("a topic row is shown to check, never counted", () => {
+  const b = { h: "L", rule: { t: "n", n: 1 }, note: "", items: [opt("H-201", "3", { chk: 1 }), opt("H-110")] };
+  const s = statusOf({ blocks: [b] }, new Set(["H-201"]))[0];
+  assert.deepEqual([s.have, s.met, s.items[0].state], [0, false, "check"]);
+});
+
+test("a course counts once among blocks with the same x, unless the Guide lets it count twice", () => {
+  const blocks = [{ h: "A", rule: { t: "n", n: 1 }, x: "m", note: "", items: [opt("A-1"), opt("A-2")] }, { h: "B", rule: { t: "n", n: 1 }, x: "m", note: "", items: [opt("A-1"), opt("B-2")] },
+    { h: "College", rule: { t: "n", n: 1 }, x: "c", note: "", items: [opt("A-1")] }];
+  const met = (more, ...ids) => statusOf({ blocks, ...more }, new Set(ids)).map((s) => s.met);
+  assert.equal(met({}, "A-1").slice(0, 2).filter(Boolean).length, 1);
+  assert.equal(met({}, "A-1")[2], true);
+  assert.deepEqual(met({}, "A-1", "A-2"), [true, true, true]);
+  assert.deepEqual(met({ twice: ["A-1"] }, "A-1"), [true, true, true]);
+});
+
+test("the planner offers the listed courses of an unfinished group", () => {
+  const b = group({ t: "g", n: 2, g: [{ t: "n", n: 1, k: [0, 2] }, { t: "n", n: 1, k: [2, 4] }] }, ["A-1", "A-2", "B-1", "B-2"]);
+  assert.deepEqual(candidatesFrom(statusOf({ blocks: [b] }, new Set(["A-1"]))).map((c) => c.id).sort(), ["B-1", "B-2"]);
 });

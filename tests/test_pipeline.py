@@ -3,7 +3,7 @@
 
 Run: python -m unittest discover -s tests
 """
-import io, json, os, sqlite3, sys, tempfile, unittest
+import io, json, os, re, sqlite3, sys, tempfile, unittest
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -326,6 +326,97 @@ class ProgramParseTests(unittest.TestCase):
               {"id": "biology-bs", "college": "Letters Science", "url": "/undergraduate/letters-science/x/biology-bs/"}]
         fp.unique_ids(ps)
         self.assertEqual([p["id"] for p in ps], ["biology-bs-agricultural-life-sciences", "biology-bs"])
+
+
+class GuideRuleTests(unittest.TestCase):
+    """One small page per phrasing the Guide uses."""
+
+    @staticmethod
+    def table(*rows, total=None):
+        """'## area|hrs', '# subheader|hrs', '> comment|hrs', 'or ECON 101|3' or 'ECON 101 & ECON 102 Title|3'; '^text' after a row is its footnote."""
+        out = []
+        for row in rows:
+            text, _, hours = row.partition("|")
+            text, _, foot = text.partition("^")
+            mark = f'<span data-foot="{foot}"></span>' if foot else ""
+            td = f'<td class="hourscol">{hours}</td></tr>'
+            if text[0] in "#>":
+                cls = "areaheader" if text.startswith("##") else "areasubheader" if text[0] == "#" else ""
+                out.append(f'<tr class="{cls}"><td colspan="2"><span class="courselistcomment {cls}">{text.lstrip("#> ")}</span>{mark}</td>{td}')
+                continue
+            alt = text.startswith("or ")
+            m = re.match(r"((?:[A-Z ]+ \d+)(?: & [A-Z ]+ \d+)*)(.*)", text[3:] if alt else text)
+            links = " &amp; ".join(f'<a class="bubblelink code" title="{c}">{c}</a>' for c in m[1].split(" & "))
+            out.append(f'<tr class="{"orclass" if alt else ""}"><td class="codecol">{links}{mark}</td><td>{m[2].strip() or "x"}</td>{td}')
+        if total:
+            out.append(f'<tr class="listsum"><td colspan="2">Total Credits</td><td class="hourscol">{total}</td></tr>')
+        return f'<table class="sc_courselist"><tbody>{"".join(out)}</tbody></table>'
+
+    def blocks(self, *parts):
+        html = '<h1 class="page-title">Toy, BS</h1><h2 name="requirementstext">Requirements for the Major</h2>' + "".join(parts)
+        self.page = fp.parse_program(html, "/undergraduate/letters-science/toy/toy-bs/")
+        return self.page["blocks"]
+
+    def rules(self, *rows, total=None, head="<h3>Part</h3>"):
+        return [b.get("req") or b["rule"] for b in self.blocks(head, self.table(*rows, total=total))]
+
+    def test_counts_and_credits(self):
+        three = ["ECON 301|3", "ECON 302|3", "ECON 303|3"]
+        for text, rule in {"Complete one of the following:": {"t": "n", "n": 1}, "Select two courses from:": {"t": "n", "n": 2},
+                           "Choose 6 credits from the following:": {"t": "cr", "c": 6}, "Complete at least 3 credits from:": {"t": "cr", "c": 3},
+                           "Complete all of the following:": {"t": "all"}}.items():
+            self.assertEqual(self.rules("> " + text, *three), [rule], text)
+            self.assertEqual(self.rules(*three, head=f"<h3>Part</h3><p>{text}</p>"), [rule], text)
+
+    def test_doubt_stays_uncounted(self):
+        three = ["ECON 301|3", "ECON 302|3", "ECON 303|3"]
+        for text in ["Complete 6 credits from the following. No more than 3 credits may be seminars.", "Complete two courses. At least one must be numbered 500 or above.",
+                     "Complete five of the following:", "Complete courses in consultation with your advisor:"]:
+            self.assertEqual(self.rules("> " + text, *three), [{"t": "info"}], text)
+
+    def test_options(self):
+        req = self.rules("> Select one of the following options:|10", "> Option 1:", "BIOLOGY 151", "BIOLOGY 152", "> Option 2:", "ZOOLOGY 101", "ZOOLOGY 102", "BOTANY 130")
+        self.assertEqual([(r["t"], r["n"], [(g["t"], g["k"], g["h"]) for g in r["g"]]) for r in req], [("g", 1, [("all", [0, 2], "Option 1"), ("all", [2, 5], "Option 2")])])
+        self.assertEqual(self.page["blocks"][0]["rule"], {"t": "info"})      # pages that do not know `req` list it uncounted
+
+    def test_one_course_from_each_area_with_a_credit_total(self):
+        lists = "".join(f"<h4>{a}</h4>" + self.table(f"{a.upper()} 301|3", f"{a.upper()} 302|3", f"{a.upper()} 303|3", f"{a.upper()} 304|3", f"{a.upper()} 305|3") for a in ("Land", "People"))
+        b = self.blocks("<h3>Breadth</h3><p>Complete one course from each of two thematic areas (land, people) for a total of at least 9 credits.</p>", lists)
+        self.assertEqual((b[0]["req"]["n"], b[0]["req"]["tc"], [g["n"] for g in b[0]["req"]["g"]]), (2, 9, [1, 1]))
+
+    def test_courses_from_at_least_some_groups(self):
+        lists = "".join(f"<h4>Theme {n}</h4>" + self.table(*(f"SOC {n}{i}0|3" for i in range(5))) for n in (2, 3, 4))
+        b = self.blocks("<h3>Themes</h3><p>Four courses from at least two of the following Theme groups.</p>", lists)
+        self.assertEqual((b[0]["req"]["n"], b[0]["req"]["tn"], len(b[0]["req"]["g"])), (2, 4, 3))
+
+    def test_required_row_after_a_choice(self):
+        self.assertEqual(self.rules("> Select one of the following:|5-9", "CHEM 109", "CHEM 103 & CHEM 104", "PHYSICS 201|5", total="10-14"), [{"t": "n", "n": 1}, {"t": "all"}])
+
+    def test_text_only_requirement_after_rows_is_listed(self):
+        b = self.blocks(self.table("## Core", "PL PATH 300|4", "PL PATH 332|4", "PL PATH 333|4", "> Another PL PATH course numbered 300 and above. Cannot include PL PATH 375.|3", total="15"))
+        self.assertEqual([(x["rule"], len(x["items"])) for x in b], [({"t": "all"}, 3), ({"t": "info"}, 0)])
+
+    def test_parent_count_equal_to_its_lists(self):
+        rows = ["# Survey (complete one):|4", "LITTRANS 203", "or LITTRANS 204", "# Culture (complete two):|6", "LITTRANS 201", "LITTRANS 202", "LITTRANS 233"]
+        self.assertEqual(self.rules("## Foundations (complete three distinct courses):", *rows), [{"t": "n", "n": 1}, {"t": "n", "n": 2}])
+        self.assertEqual({b["x"] for b in self.page["blocks"]}, {"m"})
+
+    def test_topic_rows_are_never_proof(self):
+        self.blocks("<h3>Breadth</h3><p>Complete one course from:</p>", self.table("HISTORY 201 The Historian's Craft (Sparta)|3", "HISTORY 201 The Historian's Craft (1945)|3", "HISTORY 201 The Historian's Craft (Vikings)|3", "HISTORY 110 Ancient Greece|3"))
+        self.assertEqual([i["o"][0].get("chk") for i in self.page["blocks"][0]["items"]], [1, 1, 1, None])
+
+    def test_rows_that_exclude_each_other(self):
+        rows = ["MATH 320^Students may only earn degree credit for MATH 320 or MATH 340, not both.", "MATH 341", "MATH 345", "MATH 319"]
+        chk = lambda: [i["o"][0].get("chk") for i in self.page["blocks"][0]["items"]]  # noqa: E731
+        for text, want in (("6 credits", 1), ("one course", None)):
+            self.rules(f"> Complete {text} from:", *rows)
+            self.assertEqual(chk(), [want, None, None, None])
+        self.assertNotIn('"lim"', json.dumps(self.page))
+
+    def test_major_cap_leaves_long_lists_uncounted(self):
+        cap = "<p>Only one course taught in English can count towards the major.</p>"
+        rows = self.table("> Complete 18 credits from:", *(f"FRENCH 4{i:02d}|3" for i in range(12)))
+        self.assertEqual([b["rule"]["t"] for b in self.blocks(cap, "<h3>Electives</h3>", rows) + self.blocks("<h3>Electives</h3>", rows)], ["info", "cr"])
 
 
 @unittest.skipUnless(os.path.exists(DB), "database not built")
