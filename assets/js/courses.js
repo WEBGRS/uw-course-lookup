@@ -77,7 +77,7 @@ export function render() {
       <div class="c-gpa gcell">${gpaCell(c)}${strip(c.dist)}</div>
       <div class="c-pa num">${pct(c.pa)}</div>
       <div class="c-now">${nowTxt(c)}</div>
-      <div class="c-meta"><span>${esc(c.cr || "?")} cr</span><span>A ${pct(c.pa)}</span>${nowTxt(c, false, true)}</div>
+      <div class="c-meta"><span>${esc(t("cr", c.cr || "?"))}</span><span>A ${pct(c.pa)}</span>${nowTxt(c, false, true)}</div>
     </div>`).join("") + "</div>" : `<div class="empty">${esc(t("empty"))}</div>`;
   $("#list").innerHTML = head + body;
   $("#list").setAttribute("aria-busy", state === "loading");
