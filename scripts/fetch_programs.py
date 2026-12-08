@@ -14,7 +14,7 @@ import argparse, json, os, re, sys, time, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from html import unescape
 
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, NavigableString
 
 sys.path.insert(0, os.path.dirname(__file__))
 import uwapi  # noqa: E402
@@ -127,6 +127,28 @@ def link_footnotes(soup):
         sup.replace_with(mark)
 
 
+def wrap_loose_text(soup):
+    """Sentences the Guide prints in a <div> or <pre>, or straight into the page, become paragraphs."""
+    block = re.compile(r"^(?:h[1-6]|table|p|[uod]l|div|pre|li)$")
+    for box in soup.find_all(["div", "pre", "body"]):
+        if box.find_parent(["table", "li", "dl", "p"]):
+            continue
+        if box.name != "body" and not box.find(block):
+            box.name = "p"
+            continue
+        run = []
+        for el in list(box.children) + [None]:
+            if el is not None and (type(el) is NavigableString or el.name in ("a", "span", "strong", "em", "b", "i", "u") and not el.find(block)):
+                run.append(el)
+                continue
+            if clean("".join(x if isinstance(x, str) else x.get_text() for x in run)):
+                p = soup.new_tag("p")
+                run[0].insert_before(p)
+                for x in run:
+                    p.append(x.extract())
+            run = []
+
+
 def outline(soup, h2s):
     """[(h2 title, node)]: headings as a tree, each with its paragraphs, tables and detail rows in page order."""
     out, stack = [], []
@@ -205,6 +227,7 @@ def requirements_part(html):
 def parse_program(html, path):
     soup = BeautifulSoup(requirements_part(html), "lxml")
     link_footnotes(soup)
+    wrap_loose_text(soup)
     h1 = soup.find("h1", class_="page-title") or soup.find_all("h1")[-1:] and soup.find_all("h1")[-1]
     h2s = soup.find_all("h2", attrs={"name": "requirementstext"})
     if not h1 or not h2s:

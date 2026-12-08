@@ -410,6 +410,12 @@ class GuideRuleTests(unittest.TestCase):
             self.assertEqual(self.rules("> Complete two of the following:|6", "ASIAN 351", "ASIAN 352", "ASIAN 388"), [{"t": "n", "n": 2}])
             self.assertEqual(self.rules("> Complete one of the following:|5", "PHYSICS 103", "ASIAN 372", "ASIAN 375"), [{"t": "n", "n": 1, "c": 4}])
 
+    def test_text_outside_paragraphs_is_read(self):
+        rows = self.table("## Greek", "GREEK 103 & GREEK 104|8", "## Latin", "LATIN 391|4", "## Hebrew", "HEBR 391|4")
+        for text in ("<pre><span>Complete one of the following: </span></pre>", "<div>Complete one of the following:</div>"):
+            self.assertEqual([b["rule"] for b in self.blocks("<h3>Language</h3>", text, rows)], [{"t": "n", "n": 1}], text)
+        self.assertEqual({b["rule"]["t"] for b in self.blocks("<h3>Part</h3>", "<div><b>Complete two.</b> No more than one may be numbered below 400.</div>", self.table("ECON 301|3", "ECON 302|3", "ECON 303|3"))}, {"info"})
+
     def test_parent_count_equal_to_its_lists(self):
         rows = ["# Survey (complete one):|4", "LITTRANS 203", "or LITTRANS 204", "# Culture (complete two):|6", "LITTRANS 201", "LITTRANS 202", "LITTRANS 233"]
         self.assertEqual(self.rules("## Foundations (complete three distinct courses):", *rows), [{"t": "n", "n": 1}, {"t": "n", "n": 2}])

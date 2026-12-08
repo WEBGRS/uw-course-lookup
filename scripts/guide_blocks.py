@@ -419,7 +419,7 @@ def table_nodes(segs, total):
             if out and out[-1].get("area") == area != "" and len(s["heads"]) == 1 and first["lvl"] == 3 and first["hrs"]:      # "Another PL PATH course: 3" after the required rows
                 out[-1].setdefault("also", []).append(first["text"])
             elif first and first["lvl"] == 3:
-                texts = [h["text"] for h in s["heads"] if h["lvl"] == 3 and (h["hrs"] or h["r"]["k"]) and not h.get("raw") and not re.search(r"(?:see|below|following)", h["text"], re.I)]
+                texts = [h["text"] for h in s["heads"] if h["lvl"] == 3 and (h["hrs"] or h["r"]["k"]) and not h.get("raw") and not re.search(r"\b(?:see|below)\b|:$|following\W*$", h["text"], re.I)]
                 (owner.setdefault("also", []) if owner else wait).extend(texts)
             continue
         t, r, hrs, note = heads_of(s)
