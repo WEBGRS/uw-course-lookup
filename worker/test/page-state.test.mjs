@@ -24,3 +24,9 @@ test("an id the server does not know stays in the plan", async () => {
   await loadRows([...plan.must]);
   assert.deepEqual([...plan.must], ["ENVIR-ST-120", "OLD-999"]);
 });
+
+test("a course with no letter grades has no grade split", async () => {
+  serve([{ id: "A-A-E-299", code: "A A E 299", dist: [0, 0, 0, 0, 0, 0, 0] }]);
+  await loadRows(["A-A-E-299"]);
+  assert.equal(rec("A-A-E-299").dist, null);
+});

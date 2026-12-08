@@ -94,7 +94,7 @@ export async function openDrawer(id, keepScroll) {
     }).join(", ") + "</p>";
   } else h += `<p class="muted" style="margin:0">${esc(t("notOffered", c.last ? termLabel(c.last) : ""))}</p>`;
   h += "</div>";
-  if (c.dist) {
+  if (c.dist && c.terms.length) {
     h += `<div class="d-sec"><h3>${esc(t("grades"))} <span class="muted">${esc(t("studentsRange", c.n, termLabel(c.terms[0][0]), termLabel(c.terms[c.terms.length - 1][0])))}</span></h3>${distChart(c)}</div>`;
     const pts = c.terms.filter((x) => x[2] >= 10 && x[0] % 10 !== 6).map((x) => ({ x: termYear(x[0]), y: x[1], label: `<b>${termLabel(x[0])}</b><br>GPA ${x[1].toFixed(2)} · ${fmt(x[2])}` }));
     if (pts.length >= 3) {
