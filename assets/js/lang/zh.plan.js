@@ -94,6 +94,7 @@ export default {
   showAllSaved: "显示全部",
   toastCleared: (n) => `已清空 ${n} 门课`, undo: "撤销",
   programNone: "没有匹配的专业。",
+  quotaList: "今天的查询次数用完了，明天恢复。", slowList: "请求太频繁，等几秒再试。",
   needTerm: "这个学期的上课时间还没公布。",
   planSummary: (n, c) => `${n} 门课 · ${c} 学分`,
     toastAdded: (c) => `已把 ${c} 加入课表`, toastRemoved: (c) => `已从课表移除 ${c}`, toastAddedN: (n) => `已把 ${n} 门课加入课表`,

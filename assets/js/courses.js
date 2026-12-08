@@ -6,7 +6,8 @@ import { setBand } from "./band.js";
 import { sortValue } from "./facts.js";
 import { listParams } from "./zh-terms.js";
 
-export const listState = { rows: [], total: 0, state: "loading" };
+export const listState = { rows: [], total: 0, state: "loading", error: "apiError" };
+const whyFailed = (e) => (e.status !== 429 ? "apiError" : e.body && e.body.error === "quota" ? "quotaList" : "slowList");
 const DEF = { sort: "code", now: true };  // default list: this term's courses by course number
 const st = { q: "", sort: DEF.sort, subj: "", lvl: "", br: "", gpa: "", now: DEF.now, sv: false };
 let seq = 0, typing;
@@ -62,7 +63,7 @@ export function render() {
   const COLS = [["", ""], ["code", t("colCourse")], ["", t("colCr")], ["gpa", t("colGpa")], ["", t("colA")], ["", termLabel(app.term)]];
   const head = `<div class="row head">` + COLS.map(([k, l], i) =>
     `<div class="${i === 2 || i === 4 ? "num" : ""}"${i === 5 ? ` title="${esc(t("seatsAsOf", app.meta.built_at.slice(0, 10)))}"` : ""}>${k ? `<button data-sort="${k}"${st.sort === k ? ' aria-current="true"' : ""}>${esc(l)}</button>` : esc(l)}</div>`).join("") + "</div>";
-  const body = state === "error" ? `<div class="empty">${esc(t("apiError"))} <button class="btn" id="retry">${esc(t("retry"))}</button></div>`
+  const body = state === "error" ? `<div class="empty">${esc(t(listState.error))} <button class="btn" id="retry">${esc(t("retry"))}</button></div>`
     : state === "loading" && !rows.length ? skelRows()
     : zhEmpty() ? `<div class="empty">${esc(zh.miss ? t("zhMiss") : t("zhVague", st.q, zh.note))} <button class="btn" id="clearQ">${esc(t("clearQ"))}</button></div>`
     : !rows.length && st.now && !st.sv ? `<div class="empty">${esc(t("empty"))} <button class="btn" id="allTerms">${esc(t("emptyAll", termLabel(app.term)))}</button></div>`
@@ -109,7 +110,7 @@ export async function refresh(append) {
   if (zhEmpty()) { listState.rows = []; listState.total = 0; listState.state = "ok"; render(); emit("list"); return; }
   let r;
   try { r = await api("/api/courses", params); }
-  catch { if (my === seq) { listState.state = "error"; render(); } return; }
+  catch (e) { if (my === seq) { listState.state = "error"; listState.error = whyFailed(e); render(); } return; }
   if (my !== seq) return;
   r.rows.forEach((x) => { ROW[x.id] = fill(x); });
   listState.rows = append ? listState.rows.concat(r.rows) : r.rows; listState.total = r.total; listState.state = "ok";
@@ -156,7 +157,12 @@ export function focusedCourse() {
 }
 export function init() {
   $("#fToggle").onclick = () => { const o = !$("#filters").classList.contains("open"); $("#filters").classList.toggle("open", o); $("#fToggle").setAttribute("aria-expanded", o); };
-  $("#q").addEventListener("input", () => { syncQuery(); clearTimeout(typing); typing = setTimeout(refresh, 120); });
+  $("#q").addEventListener("input", () => {
+    const was = st.q;
+    syncQuery();
+    if (st.q === was) return;   // only a space was added
+    clearTimeout(typing); typing = setTimeout(refresh, 300);
+  });
   ["#sort", "#fSubj", "#fLvl", "#fBr", "#fGpa", "#fNow", "#fSaved"].forEach((s) => $(s).addEventListener("change", onFilter));
   $("#reset").onclick = () => { ["#q", "#fSubj", "#fLvl", "#fBr", "#fGpa"].forEach((s) => ($(s).value = "")); $("#fNow").checked = DEF.now; $("#fSaved").checked = false; $("#sort").value = DEF.sort; onFilter(); };
   $("#more").onclick = () => refresh(true);
