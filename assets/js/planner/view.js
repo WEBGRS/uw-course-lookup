@@ -353,7 +353,9 @@ export async function build(override = {}) {
   }
   S.building = false; renderCourses(); renderResults();
   const r = S.results;
-  toast(r && r.ok ? t("toastBuilt", r.schedules.length) : t("toastNoFit"), r && r.ok ? "" : "err");
+  const why = document.querySelector("#stResults .reasons"), box = why && why.getBoundingClientRect();
+  if (r && r.ok) toast(t("toastBuilt", r.schedules.length));
+  else if (!box || box.top < 0 || box.bottom > innerHeight) toast(t("toastNoFit"), "err");   // the reasons are already in view
   if (r && r.ok) {
     const card = document.querySelector(".card.result"), top = card ? card.getBoundingClientRect().top : 0;
     if (card && (top > innerHeight * 0.55 || top < 0)) card.scrollIntoView({ behavior: "smooth", block: "start" });
