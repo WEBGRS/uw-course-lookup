@@ -147,7 +147,7 @@ export function scatter() {
   });
   pts.forEach((c) => {
     const [x, y] = pos(c), l = lab.get(c.id);
-    s += `<g data-c="${c.id}" style="cursor:pointer" data-tip="<b>${esc(c.code)}</b> ${esc(c.t)}<br>GPA ${c.gpa.toFixed(2)} · ${esc(c.m ? t("chat", c.m) : t("chatFew"))} · ${fmt(c.n)}"><circle cx="${x}" cy="${y}" r="10" fill="transparent"/><circle cx="${x}" cy="${y}" r="4.5" fill="var(--series)" fill-opacity=".72" stroke="var(--surface)" stroke-width="1.5"/>` +
+    s += `<g data-c="${esc(c.id)}" style="cursor:pointer" data-tip="<b>${esc(c.code)}</b> ${esc(c.t)}<br>GPA ${c.gpa.toFixed(2)} · ${esc(c.m ? t("chat", c.m) : t("chatFew"))} · ${fmt(c.n)}"><circle cx="${x}" cy="${y}" r="10" fill="transparent"/><circle cx="${x}" cy="${y}" r="4.5" fill="var(--series)" fill-opacity=".72" stroke="var(--surface)" stroke-width="1.5"/>` +
       (l ? `<text class="lbl" x="${l.x}" y="${l.y}"${l.right ? ' text-anchor="end"' : ""}>${esc(c.code)}</text>` : "") + "</g>";
   });
   return s + "</svg>";
@@ -172,7 +172,7 @@ export function dumbbell(rows) {
   for (let v = 2.0; v <= 4.0001; v += 0.5) s += `<line class="grid" x1="${X(v)}" x2="${X(v)}" y1="4" y2="${H - 22}"/><text x="${X(v)}" y="${H - 6}" text-anchor="middle">${v.toFixed(1)}</text>`;
   rows.forEach((r, i) => {
     const y = 18 + i * rowH, id = r.code.replace(/ /g, "-");
-    s += `<g data-c="${id}" style="cursor:pointer"><rect x="0" y="${y - 14}" width="${W}" height="${rowH}" fill="transparent"/><text class="lbl" x="0" y="${y + 4}">${esc(r.code)}</text>
+    s += `<g data-c="${esc(id)}" style="cursor:pointer"><rect x="0" y="${y - 14}" width="${W}" height="${rowH}" fill="transparent"/><text class="lbl" x="0" y="${y + 4}">${esc(r.code)}</text>
       <line x1="${X(r.low.gpa)}" x2="${X(r.high.gpa)}" y1="${y}" y2="${y}" stroke="var(--line)" stroke-width="4" stroke-linecap="round"/>
       <g data-tip="<b>${esc(r.low.name)}</b><br>GPA ${r.low.gpa.toFixed(2)} · ${fmt(r.low.n)}"><circle cx="${X(r.low.gpa)}" cy="${y}" r="9" fill="transparent"/><circle cx="${X(r.low.gpa)}" cy="${y}" r="5.5" fill="var(--gF)"/></g>
       <g data-tip="<b>${esc(r.high.name)}</b><br>GPA ${r.high.gpa.toFixed(2)} · ${fmt(r.high.n)}"><circle cx="${X(r.high.gpa)}" cy="${y}" r="9" fill="transparent"/><circle cx="${X(r.high.gpa)}" cy="${y}" r="5.5" fill="var(--gA)"/></g>

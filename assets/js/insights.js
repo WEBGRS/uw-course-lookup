@@ -7,15 +7,15 @@ import { setBand } from "./band.js";
 
 let insLang = null, loading = false;
 
-const rhoTxt = (r) => (r ? "ρ " + (r.rho > 0 ? "+" : "") + r.rho.toFixed(2) + ", p " + (r.p < 0.001 ? "< .001" : r.p.toFixed(3)) + ", n " + r.n : "–");
+export const rhoTxt = (r) => (r ? "ρ " + (r.rho > 0 ? "+" : "") + r.rho.toFixed(2) + ", p " + (r.p < 0.001 ? "< .001" : r.p.toFixed(3)) + ", n " + +r.n : "–");
 function rhoRead(r) {
   if (!r) return t("nodata");
   const a = Math.abs(r.rho);
   return (a < 0.1 ? t("none") : (a < 0.3 ? t("weak") : a < 0.5 ? t("moderate") : t("strong")) + (r.rho > 0 ? t("positive") : t("negative"))) + (r.p < 0.05 ? "" : t("ns"));
 }
-function courseTable(rows, cols) {
+export function courseTable(rows, cols) {
   return `<table><thead><tr>${cols.map((c) => `<th${c[2] ? ' class="r"' : ""}>${esc(c[0])}</th>`).join("")}</tr></thead><tbody>` +
-    rows.map((r) => `<tr data-c="${r.code.replace(/ /g, "-")}">${cols.map((c) => `<td${c[2] ? ' class="r"' : ""}>${c[1](r)}</td>`).join("")}</tr>`).join("") + "</tbody></table>";
+    rows.map((r) => `<tr data-c="${esc(r.code.replace(/ /g, "-"))}">${cols.map((c) => `<td${c[2] ? ' class="r"' : ""}>${c[1](r)}</td>`).join("")}</tr>`).join("") + "</tbody></table>";
 }
 const panel = (title, lede, body, wide) => `<div class="panel${wide ? " wide" : ""}"><h2 class="serif">${esc(title)}</h2><p class="lede">${esc(lede)}</p>${body}</div>`;
 
@@ -36,7 +36,7 @@ export async function render() {
   let h = `<p class="lede" style="margin:0 0 12px">${esc(t("insNote", k.courses, fmt(app.meta.count)))}</p><div class="stats">` + [
     [k.courses, t("st_courses", k.from_chat, k.from_enrollment)], [fmt(k.graded_students), t("st_grades")],
     [fmt(k.instructors), t("st_instr")], [k.reddit_threads, t("st_reddit")],
-    [k.offered_now, t("st_now", termLabel(app.term))], [k.rejected_seed_codes, t("st_rej")]].map(([v, l]) => `<div class="stat"><b>${v}</b><span>${esc(l)}</span></div>`).join("") + `</div><div class="grid2">`;
+    [k.offered_now, t("st_now", termLabel(app.term))], [k.rejected_seed_codes, t("st_rej")]].map(([v, l]) => `<div class="stat"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join("") + `</div><div class="grid2">`;
   h += panel(t("p1"), t("p1l", rhoTxt(cr.mentions_vs_gpa)), scatter(), true);
   h += panel(t("p2"), t("p2l"), dumbbell((INS.instructor_spread || []).slice(0, 10)), true);
   h += panel(t("p3"), t("p3l"), `<table><thead><tr><th>${esc(t("thSignal"))}</th><th>${esc(t("thResult"))}</th><th>${esc(t("thReading"))}</th></tr></thead><tbody>` +
@@ -52,7 +52,7 @@ export async function render() {
   h += panel(t("p8"), t("p8l"), courseTable(INS.popular_and_tough || [], [tcols[0], ["GPA", (r) => f2(r.gpa), 1], [t("rDF"), (r) => (r.pct_df * 100).toFixed(1) + "%", 1]]));
   h += panel(t("p9"), t("p9l"), courseTable(INS.quiet_high_gpa || [], [tcols[0], ["GPA", (r) => f2(r.gpa), 1], [t("thN"), (r) => fmt(r.graded), 1]]));
   h += panel(t("p10"), t("p10l"), `<table><thead><tr><th>${esc(t("thSubj"))}</th><th class="r">${esc(t("thCourses"))}</th><th class="r">${esc(t("thMent"))}</th><th class="r">GPA</th></tr></thead><tbody>` +
-    (INS.by_subject || []).map((s) => `<tr data-subj="${esc(s.subject)}"><td><b>${esc(s.subject)}</b></td><td class="r">${s.courses}</td><td class="r">${s.mentions ?? "<3"}</td><td class="r">${f2(s.gpa)}</td></tr>`).join("") + "</tbody></table>", true);
+    (INS.by_subject || []).map((s) => `<tr data-subj="${esc(s.subject)}"><td><b>${esc(s.subject)}</b></td><td class="r">${esc(s.courses)}</td><td class="r">${esc(s.mentions ?? "<3")}</td><td class="r">${f2(s.gpa)}</td></tr>`).join("") + "</tbody></table>", true);
   view.innerHTML = h + "</div>";
 }
 

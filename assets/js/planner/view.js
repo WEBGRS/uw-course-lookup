@@ -262,7 +262,7 @@ function pickDetail(e, c, sch) {
     const h = histOf(c, nm);
     return `<li><span>${esc(nm)}</span><span class="pd-ig">${h && h[2] >= 30 ? `${esc(f2(h[1]))} <i>${esc(t("pdStudentsN", fmt(h[2])))}</i>` : "–"}</span></li>`;
   }).join("");
-  const secsOf = (k) => (k.p.raw.s || []).map((s) => `<li><b>${esc(s.t)} ${esc(s.n)}</b><span class="muted">${s.k ? "#" + s.k : ""}</span><span>${esc(secWhen(s))}${s.m[0] && s.m[0][3] ? ` · ${esc(s.m[0][3])}` : ""}</span></li>`).join("");
+  const secsOf = (k) => (k.p.raw.s || []).map((s) => `<li><b>${esc(s.t)} ${esc(s.n)}</b><span class="muted">${s.k ? "#" + esc(s.k) : ""}</span><span>${esc(secWhen(s))}${s.m[0] && s.m[0][3] ? ` · ${esc(s.m[0][3])}` : ""}</span></li>`).join("");
   const secs = pkgs.map((k) => `${pkgs.length > 1 ? `<div class="pd-pkg"><span class="opt-lbl">${esc(t("optLbl"))}</span> ${k.opts.map((i) => `<b>${i + 1}</b>`).join(" ")} ${statusChip(k.p)}</div>` : ""}<ul class="pd-secs">${secsOf(k)}</ul>`).join("");
   const br = ((d && d.br) || []).map((b) => `<span class="tag soft">${esc(brName(b))}</span>`).join(" ");
   return `<div class="pk-detail">

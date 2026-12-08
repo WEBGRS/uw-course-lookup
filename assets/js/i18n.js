@@ -18,10 +18,10 @@ export function setLang(l) {
 
 export function termLabel(tc) {
   const y = 2000 + (Math.floor(tc / 10) % 100), s = tc % 10;
-  if (LANG === "zh") return ({ 2: `${y - 1} 秋`, 4: `${y} 春`, 6: `${y} 夏` })[s] || String(tc);
-  return ({ 2: `Fall ${y - 1}`, 4: `Spring ${y}`, 6: `Summer ${y}` })[s] || String(tc);
+  if (LANG === "zh") return ({ 2: `${y - 1} 秋`, 4: `${y} 春`, 6: `${y} 夏` })[s] || String(+tc);
+  return ({ 2: `Fall ${y - 1}`, 4: `Spring ${y}`, 6: `Summer ${y}` })[s] || String(+tc);
 }
-export const termShort = (tc) => { const y = 2000 + (Math.floor(tc / 10) % 100); return ({ 2: "F" + String(y - 1).slice(2), 4: "S" + String(y).slice(2), 6: "Su" + String(y).slice(2) })[tc % 10] || String(tc); };
+export const termShort = (tc) => { const y = 2000 + (Math.floor(tc / 10) % 100); return ({ 2: "F" + String(y - 1).slice(2), 4: "S" + String(y).slice(2), 6: "Su" + String(y).slice(2) })[tc % 10] || String(+tc); };
 export const termYear = (tc) => { const y = 2000 + (Math.floor(tc / 10) % 100); return ({ 2: y - 1 + 0.7, 4: y + 0.1, 6: y + 0.45 })[tc % 10] || y; };
 
 const BRZ = { "Humanities": "人文", "Literature": "文学", "Social Science": "社会科学", "Natural Science": "自然科学", "Biological Science": "生物科学", "Physical Science": "物理科学", "Ethnic Studies": "族裔研究" };

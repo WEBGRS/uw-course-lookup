@@ -31,14 +31,14 @@ const summary = (id) => {
 function draw(c, d) {
   const id = c.id, top = $("#dRevTop"), el = $("#dRev");
   if (!top || !el) return;
-  let h = `<h3>${esc(t("rvTitle"))} <span class="muted">${d.n || ""}</span></h3>`;
+  let h = `<h3>${esc(t("rvTitle"))} <span class="muted">${esc(d.n || "")}</span></h3>`;
   if (d.n) {
     const mx = Math.max(1, ...d.hours);
-    h += `<div class="rv-hours">` + d.hours.map((n, i) => `<div class="rv-hb" data-tip="${esc(HOURS[i])} · ${n}"><i style="height:${Math.round((n / mx) * 40) + (n ? 2 : 0)}px"></i><span>${HOURS[i]}</span></div>`).join("") + `</div>`;
+    h += `<div class="rv-hours">` + d.hours.map((n, i) => `<div class="rv-hb" data-tip="${esc(HOURS[i])} · ${esc(n)}"><i style="height:${Math.round((n / mx) * 40) + (n ? 2 : 0)}px"></i><span>${HOURS[i]}</span></div>`).join("") + `</div>`;
     const a = d.attend.yes + d.attend.no;
     if (a) h += `<p class="rv-line">${esc(t("rvAttendPct", Math.round((100 * d.attend.yes) / a)))}</p>`;
     const tg = TAGS.filter((k) => d.tags[k]);
-    if (tg.length) h += `<p class="rv-tags">` + tg.map((k) => `<span class="rv-tag">${esc(t("rvt_" + k))} <b>${d.tags[k]}</b></span>`).join("") + `</p>`;
+    if (tg.length) h += `<p class="rv-tags">` + tg.map((k) => `<span class="rv-tag">${esc(t("rvt_" + k))} <b>${esc(d.tags[k])}</b></span>`).join("") + `</p>`;
     if (d.items.length) h += `<ul class="rv-items">` + d.items.map((x) => `<li><p>${esc(x.text)}</p>${x.instr ? `<span class="muted small">${esc(x.instr)}</span>` : ""}</li>`).join("") + `</ul>`;
   }
   el.innerHTML = d.n ? `<div class="d-sec">${h}</div>` : "";
@@ -46,7 +46,7 @@ function draw(c, d) {
   const landed = justAsked && justAsked.id === id && Date.now() - justAsked.at < 2000;
   const undo = (k) => `<button class="linkbtn rv-undo" data-rv="${k}">${esc(t("rvUndo"))}</button>`;
   top.innerHTML = `<div class="rv-act">` +
-    `<span class="rv-pair"><button class="btn rv-ask" data-rv="ask"${isAsked ? " disabled" : ""}>${esc(t(isAsked ? "rvAsked" : "rvAsk"))}${d.asks ? ` · ${d.asks}` : ""}</button>${isAsked ? undo("unask") : ""}</span>` +
+    `<span class="rv-pair"><button class="btn rv-ask" data-rv="ask"${isAsked ? " disabled" : ""}>${esc(t(isAsked ? "rvAsked" : "rvAsk"))}${d.asks ? ` · ${esc(d.asks)}` : ""}</button>${isAsked ? undo("unask") : ""}</span>` +
     `<span class="rv-pair"><button class="btn primary" data-rv="write"${done ? " disabled" : ""}>${done ? "✓ " : ""}${esc(t(done ? "rvWritten" : "rvWrite"))}</button>${done ? undo("unreview") : ""}</span>` +
     `<a class="rv-hint" href="#/reviews">${esc(t("rvHint"))}</a></div>`;
   top.dataset.id = id; drawn = { id, d };

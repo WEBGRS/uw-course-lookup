@@ -6,7 +6,7 @@ export const $$ = (s, root = document) => [...root.querySelectorAll(s)];
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
 export const f2 = (v) => (v == null ? "–" : v.toFixed(2));
 export const pct = (v) => (v == null ? "–" : Math.round(v * 100) + "%");
-export const fmt = (n) => (n ?? 0).toLocaleString();
+export const fmt = (n) => Number(n ?? 0).toLocaleString();   // always a number, so it is safe inside HTML
 export const MOB = () => matchMedia("(max-width:640px)").matches;
 export const lastName = (n) => n.split(/\s+/).slice(-1)[0];
 export { sameName } from "./facts.js";   // nicknames count (Tom = Thomas)
@@ -25,7 +25,9 @@ export const on = (name, fn) => bus.addEventListener(name, (e) => fn(e.detail));
 export const app = { tab: "courses", meta: null, term: 0, first: 2006, campusDist: [1, 1, 1, 1, 1, 1, 1], campusTotal: 7, campusGpa: null, insights: {}, designations: [] };
 
 const cfg = window.UWCL || {};
-export const API = (new URLSearchParams(location.search).get("api") || cfg.api || "").replace(/\/$/, "");
+// ?api=<url> picks another server during local development only; a link must not choose it on the public site
+const local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+export const API = ((local && new URLSearchParams(location.search).get("api")) || cfg.api || "").replace(/\/$/, "");
 export const BASE = new URL(".", location.href).href;
 
 // On the public site every data call carries a session token from an invisible human check (guard-client.js)
@@ -78,7 +80,8 @@ export const G = ["A", "AB", "B", "BC", "C", "D", "F"];
 export const GV = ["--gA", "--gAB", "--gB", "--gBC", "--gC", "--gD", "--gF"];
 
 // Links out
-export const mgUrl = (c) => (c.mg ? "https://madgrades.com/courses/" + c.mg : "https://madgrades.com/search?query=" + encodeURIComponent(c.code));
+export const safeUrl = (u) => (/^https?:\/\//i.test(String(u ?? "")) ? String(u) : "#");   // a link that came from the API
+export const mgUrl = (c) => (c.mg ? "https://madgrades.com/courses/" + encodeURIComponent(c.mg) : "https://madgrades.com/search?query=" + encodeURIComponent(c.code));
 export const enrollUrl = (code) => "https://public.enroll.wisc.edu/search?term=" + app.term + "&keywords=" + encodeURIComponent(code);
 export const guideUrl = (code) => "https://guide.wisc.edu/search/?P=" + encodeURIComponent(code);
 export const rmpUrl = (n) => "https://www.ratemyprofessors.com/search/professors/18418?q=" + encodeURIComponent(n);
@@ -96,7 +99,8 @@ export function toast(msg, kind = "") {
   toastTimer = setTimeout(() => toastEl.classList.remove("on"), 3400);
 }
 
-// Tooltip: any element with data-tip
+// Tooltip: any element with data-tip. Only <b> and <br> are markup; the rest is shown as text
+const tipHtml = (s) => esc(s).replace(/&lt;(b|\/b|br)&gt;/g, "<$1>");
 const tip = document.createElement("div");
 tip.className = "tip"; tip.setAttribute("aria-hidden", "true");
 document.body.append(tip);
@@ -108,7 +112,7 @@ function moveTip(e) {
   tip.style.left = x + "px"; tip.style.top = y + "px";
 }
 export const hideTip = () => tip.classList.remove("on");
-document.addEventListener("pointerover", (e) => { const el = e.target.closest("[data-tip]"); if (el) { tip.innerHTML = el.dataset.tip; tip.classList.add("on"); moveTip(e); } });
+document.addEventListener("pointerover", (e) => { const el = e.target.closest("[data-tip]"); if (el) { tip.innerHTML = tipHtml(el.dataset.tip); tip.classList.add("on"); moveTip(e); } });
 document.addEventListener("pointermove", (e) => { if (tip.classList.contains("on")) moveTip(e); });
 document.addEventListener("pointerout", (e) => { const el = e.target.closest("[data-tip]"); if (el && !el.contains(e.relatedTarget)) hideTip(); });
 
