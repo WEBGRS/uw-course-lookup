@@ -290,6 +290,43 @@ class ProgramParseTests(unittest.TestCase):
         self.assertEqual(fp.parse_rule("Complete either:"), {"t": "n", "n": 1})
         self.assertIsNone(fp.parse_rule("See your advisor"))
 
+    @staticmethod
+    def table(*rows, total=None):
+        """rows: ("# header", hours) or ("ECON 101 & ECON 102", hours)"""
+        def tr(text, hours):
+            if text.startswith("#"):
+                return f'<tr class="areaheader"><td colspan="2"><span class="areaheader">{text[1:].strip()}</span></td><td class="hourscol">{hours}</td></tr>'
+            links = " &amp; ".join(f'<a class="bubblelink code" title="{c}">{c}</a>' for c in text.split(" & "))
+            return f'<tr><td class="codecol">{links}</td><td>x</td><td class="hourscol">{hours}</td></tr>'
+        body = "".join(tr(*r) for r in rows) + (f'<tr class="listsum"><td colspan="2">Total Credits</td><td class="hourscol">{total}</td></tr>' if total else "")
+        return fp.BeautifulSoup(f'<table class="sc_courselist">{body}</table>', "lxml").table
+
+    def rules(self, *rows, total=None):
+        return [b["rule"] for b in fp.parse_table(self.table(*rows, total=total), "Major", "")]
+
+    def test_header_credits_mean_choose(self):
+        four = [(f"ECON 4{i}0", "") for i in range(4)]
+        self.assertEqual(self.rules(("# Two Core ECON courses:", "6-8"), *four), [{"t": "n", "n": 2}])
+        self.assertEqual(self.rules(("# Advanced coursework", "5"), *four), [{"t": "cr", "c": 5}])
+        self.assertEqual(self.rules(("# Thesis", "12"), *four), [{"t": "all"}])
+
+    def test_rows_with_credits_are_required_only_within_the_total(self):
+        six = [(f"SOC 4{i}0", "3") for i in range(6)]
+        self.assertEqual(self.rules(*six, total=18), [{"t": "all"}])
+        self.assertEqual(self.rules(*six, total=3), [{"t": "info"}])
+        self.assertEqual(self.rules(*six), [{"t": "info"}])
+        self.assertEqual(self.rules(*six[:2]), [{"t": "all"}])
+
+    def test_joined_row_keeps_both_courses(self):
+        opt = fp.parse_table(self.table(("ECON 101 & ECON 102", "8")), "Major", "")[0]["items"][0]["o"][0]
+        self.assertEqual((opt["i"], opt["and"]), (["ECON-101"], [["ECON-102"]]))
+
+    def test_same_program_name_in_two_colleges(self):
+        ps = [{"id": "biology-bs", "college": "Agricultural Life Sciences", "url": "/undergraduate/agricultural-life-sciences/x/biology-bs/"},
+              {"id": "biology-bs", "college": "Letters Science", "url": "/undergraduate/letters-science/x/biology-bs/"}]
+        fp.unique_ids(ps)
+        self.assertEqual([p["id"] for p in ps], ["biology-bs-agricultural-life-sciences", "biology-bs"])
+
 
 @unittest.skipUnless(os.path.exists(DB), "database not built")
 class DatabaseTests(unittest.TestCase):

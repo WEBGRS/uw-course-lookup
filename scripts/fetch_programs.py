@@ -80,72 +80,177 @@ def parse_rule(text):
     return None
 
 
+COUNT = r"(one|two|three|four|five|six|seven|eight|nine|ten|\d{1,2})"
+
+
+def parse_count(text):
+    """A header that names a number of courses without a verb: 'Two Core ECON courses:', '(one of the following)'."""
+    s = clean(text).lower().rstrip(":")
+    if re.search(r"\b(only|no more|not|may|maximum|each)\b", s):
+        return None
+    m = (re.search(rf"^(?:required )?{COUNT}(?: (?!credits?\b|courses?\b)[\w&/-]+){{0,4}} courses?\b", s)
+         or re.search(rf"\b{COUNT} (?:courses?\b|of (?:the following|these)\b)", s)
+         or re.search(rf"\({COUNT}(?: courses?)? required\)", s))
+    n = m and (NUM.get(m.group(1)) or int(m.group(1)))
+    return {"t": "n", "n": n} if n and n <= 20 else None
+
+
 def credits_of(td):
     t = clean(td.get_text()) if td else ""
     return t or None
 
 
-def parse_table(tbl, heading, intro):
-    blocks, cur = [], None
+def span(text):
+    """'6-8' -> (6, 8); None when there is no number."""
+    n = [float(x) for x in re.findall(r"\d+(?:\.\d+)?", text or "")]
+    return (n[0], n[-1]) if n else None
 
-    def start(rule=None, title="", note=""):
-        nonlocal cur
-        if cur and cur["items"]:
-            blocks.append(cur)
-        cur = {"h": heading + (" › " + title if title else ""), "rule": rule or {"t": "all"}, "note": note, "items": []}
+
+def course_row(tr, code):
+    """One table row -> option. 'ECON 101 & ECON 102' keeps the second course under `and`: both are needed."""
+    links = [designations(a.get("title") or a.get_text()) or designations(a.get_text()) for a in code.find_all("a", class_="bubblelink")]
+    links = [[to_id(d) for d in ds] for ds in links if ds]
+    if not links:
+        return None
+    td = code.find_next_sibling("td")
+    opt = {"i": links[0], "t": clean(td.get_text(" " if len(links) > 1 else "")) if td else ""}
+    cr = credits_of(tr.find("td", class_="hourscol"))
+    if cr:
+        opt["c"] = cr
+    if len(links) > 1:
+        opt["and"] = links[1:]
+    return opt
+
+
+OPTION = re.compile(r"^(option|or\b|sequence|track|set\b|pathway|placement)", re.I)
+
+
+def settle(head, parts):
+    """Rules for the rows under one header that carries the credits ('Two Core ECON courses: 6-8')."""
+    n, lo = sum(len(p["items"]) for p in parts), head["hrs"][0]
+    rule = head["rule"]
+    ruled = [p for p in parts if p is not head and p["rule"]]
+    if len(parts) == 1 and ruled and not (rule and rule["t"] == "n"):
+        return parts
+    if ruled or (len(parts) > 1 and (any(OPTION.search(p["title"] or p["note"]) for p in parts) or re.search(r"\beach\b", head["title"] + head["note"], re.I))):
+        opts = any(re.search(r"options?", p["title"] + p["note"], re.I) for p in [head, *parts])
+        for p in parts:   # options inside options: keep the rules that stand alone, show the rest as suggestions
+            if not p["rule"] or p is head or opts:
+                p["rule"] = {"t": "info"}
+        return parts
+    if rule and rule["t"] == "all" and head["hrs"][1] < n:
+        rule = None
+    if not rule:
+        rule = {"t": "info"} if lo > 5 * n else {"t": "all"} if n == 1 or lo >= 2.5 * n else {"t": "cr", "c": lo if lo % 1 else int(lo)} if lo else {"t": "info"}
+    return [{**head, "rule": rule, "items": [i for p in parts for i in p["items"]]}]
+
+
+def parse_table(tbl, heading, intro):
+    segs, total = [], None
+
+    def start(rule=None, title="", note="", hrs=None):
+        segs.append({"title": title, "note": note, "rule": rule, "hrs": hrs, "items": []})
 
     start(note=intro)
     if len(intro) <= 140 and not ALLISH.search(intro):  # a lead-in sentence that is itself the rule ("Complete one of the following:")
-        cur["rule"] = parse_rule(intro) or cur["rule"]
+        segs[0]["rule"] = parse_rule(intro)
+    if not tbl.find(class_=re.compile("areaheader|courselistcomment")):   # a heading such as "300-level ART HIST (three required)"
+        segs[0]["rule"] = segs[0]["rule"] or parse_count(heading.split(" › ")[-1])
     for tr in tbl.find_all("tr"):
         cls = tr.get("class") or []
+        hours = credits_of(tr.find("td", class_="hourscol"))
+        if "listsum" in cls:
+            total = span(hours)
         if "listsum" in cls or "hidden" in cls or "sctablehead" in cls:
             continue
+        cur = segs[-1]
         cm = tr.find("span", class_="courselistcomment")
         if cm or "areaheader" in cls:
-            txt = clean((cm or tr).get_text())
-            rule = parse_rule(txt)
-            if rule or "areaheader" in cls:
-                start(rule, "" if rule else txt, "" if rule else "")
-                if rule and len(txt) > 28:
-                    cur["note"] = txt
+            txt = clean((cm or tr.find("td") or tr).get_text())
+            rule, hrs = parse_rule(txt), span(hours)
+            count = None if rule else parse_count(txt)
+            if rule:
+                start(rule, "", txt if len(txt) > 28 else "", hrs)
+            elif count or hrs or "areaheader" in cls:
+                start(count, txt, "", hrs)
+            elif cur["items"]:
+                start(note=txt)
             else:
-                cur["note"] = (cur["note"] + " " + txt).strip() if cur["items"] == [] else cur["note"]
-                if cur["items"]:
-                    start(note=txt)
+                cur["note"] = (cur["note"] + " " + txt).strip()
             continue
         code = tr.find("td", class_="codecol")
         if not code:
             continue
-        a = code.find("a", class_="bubblelink")
-        title_td = code.find_next_sibling("td")
-        title = clean(title_td.get_text()) if title_td else ""
-        cr = credits_of(tr.find("td", class_="hourscol"))
-        if not a:  # text-only row ("Electives", "or" rows without a link)
-            txt = clean(code.get_text())
-            if txt and cur is not None and not cur["items"] and not cur["note"]:
+        opt = course_row(tr, code)
+        if not opt:  # text-only row ("Electives", "or" rows without a link)
+            txt, td = clean(code.get_text()), code.find_next_sibling("td")
+            title = clean(td.get_text()) if td else ""
+            if txt and not code.find("a", class_="bubblelink") and not cur["items"] and not cur["note"]:
                 cur["note"] = txt + (" " + title if title else "")
-                if cur["rule"]["t"] == "all":
-                    cur["rule"] = parse_rule(cur["note"]) or cur["rule"]
+                cur["rule"] = cur["rule"] or parse_rule(cur["note"])
             continue
-        ds = designations(a.get("title") or a.get_text()) or designations(a.get_text())
-        if not ds:
-            continue
-        opt = {"i": [to_id(d) for d in ds], "t": title}
-        if cr:
-            opt["c"] = cr
         if "orclass" in cls and cur["items"]:
             cur["items"][-1]["o"].append(opt)
         else:
             cur["items"].append({"o": [opt]})
-    if cur and cur["items"]:
-        blocks.append(cur)
+
+    own = lambda s: any(o.get("c") for i in s["items"] for o in i["o"])  # noqa: E731
+    out, k = [], 0
+    while k < len(segs):
+        head = segs[k]
+        k += 1
+        if head["hrs"] and not own(head):   # the header carries the credits; its rows and sub-headers are the choices
+            parts = [head] if head["items"] else []
+            while k < len(segs) and not segs[k]["hrs"] and not own(segs[k]):
+                parts += [segs[k]] if segs[k]["items"] else []
+                k += 1
+            for p in settle(head, parts) if parts else []:
+                if p is not head and not p["title"] and head["title"]:
+                    p = {**p, "title": head["title"]}
+                out.append(p)
+        elif head["items"]:
+            if not head["rule"] and not own(head):   # no credits anywhere: a list to choose from
+                head["rule"] = {"t": "all" if len(head["items"]) == 1 and total else "info"}
+            out.append(head)
+
+    blocks = [{"h": heading + (" › " + s["title"] if s["title"] else ""), "rule": s["rule"] or {"t": "all"}, "note": s["note"], "items": s["items"]} for s in out]
     for b in blocks:  # a rule we could not read: keep the courses as suggestions and show the note
-        if b["rule"]["t"] == "all" and RULEISH.search(b["note"]) and not ALLISH.search(b["note"]):
+        if b["rule"]["t"] == "all" and RULEISH.search(b["note"]) and not ALLISH.search(b["note"]) and not re.search(r"\bcomplete (all|both)\b", b["note"], re.I):
             b["rule"] = {"t": "info"}
+    # Rows with their own credits are all required only while they fit the table's total
+    size = lambda b: sum((span(i["o"][0].get("c")) or (0,))[0] for i in b["items"])  # noqa: E731
+    listed = sorted((b for s, b in zip(out, blocks) if b["rule"]["t"] == "all" and not s["rule"] and own(s)), key=size)
+    if total:
+        while listed and sum(map(size, listed)) > total[1]:
+            listed.pop()["rule"] = {"t": "info"}
+    else:
+        titled = [b for s, b in zip(out, blocks) if s["title"]]
+        for b in listed:
+            if CORE.search(b["h"].split(" › ")[-1]) and len(b["items"]) <= 6:
+                continue
+            if (len(b["items"]) > UNSUMMED and not ALLISH.search(b["note"])) or (len(titled) > 1 and b in titled):
+                b["rule"] = {"t": "info"}
+            b["open"] = True
     return blocks
 
 
+CORE = re.compile(r"^(?!.*(additional|elective)).*(core|required)", re.I)
+
+
+def siblings(blocks):
+    """'Breadth › Clinical', 'Breadth › Social' ...: lists without totals side by side are areas to choose from."""
+    seen = {}
+    for b in blocks:
+        if b.pop("open", False) and " › " in b["h"]:
+            seen.setdefault(b["h"].rsplit(" › ", 1)[0], []).append(b)
+    for group in seen.values():
+        if len({b["h"] for b in group}) > 1:
+            for b in group:
+                if len(b["items"]) > 1 and not ALLISH.search(b["note"]):
+                    b["rule"] = {"t": "info"}
+
+
+UNSUMMED = 4   # a longer list without a "Total Credits" row is a list of choices
 RULEISH = re.compile(r"\b(complete|select|choose|minimum|at least|credits?|courses?)\b", re.I)
 ALLISH = re.compile(r"^(complete|take) (all|both|the following( courses?)?)\b|^students must complete|as detailed below", re.I)
 SKIP_H2 = re.compile(r"university requirements|residence|honors|footnote|learning outcomes|four-year|advising|resources", re.I)
@@ -185,12 +290,37 @@ def parse_program(html, path):
             head = " › ".join(x for x in (section, heading) if x) or "Requirements"
             prog["blocks"] += parse_table(el, head, intro)
             intro = ""
+    siblings(prog["blocks"])
     # "COMP SCI courses may only fulfill one COMP SCI major requirement area": a course counts once within that family
     if re.search(r"may only fulfill one [A-Z ]*major requirement area", soup.get_text(" ")):
         fam = next((b["h"].split(" › ")[0] for b in prog["blocks"] if b["h"].startswith("Advanced")), None)
         if fam:
             prog["exclusive"] = fam
     return prog if sum(len(b["items"]) for b in prog["blocks"]) >= 3 else None
+
+
+def unique_ids(programs):
+    """Biology, BS exists in L&S and in CALS: L&S keeps the short id, the other one gets its college."""
+    ids = [p["id"] for p in programs]
+    for p in programs:
+        if ids.count(p["id"]) > 1 and "/letters-science/" not in p["url"]:
+            p["id"] += "-" + p["college"].lower().replace(" ", "-")
+
+
+def fill_credits(programs):
+    """Rows under "6 credits from:" often carry no hours; use the hours the same course has elsewhere in the Guide."""
+    known = {}
+    opts = [(b["rule"]["t"], o) for p in programs for b in p["blocks"] for i in b["items"] for o in i["o"]]
+    for _, o in opts:
+        if o.get("c") and not o.get("and"):
+            known.setdefault(o["i"][0], o["c"])
+    for rule, o in opts:
+        ids = [o["i"]] + o.get("and", [])
+        if rule == "cr" and not o.get("c") and all(known.get(x[0]) for x in ids):
+            c = [span(known[x[0]]) for x in ids]
+            o["c"] = known[o["i"][0]] if len(ids) == 1 else f"{sum(x[0] for x in c):g}" if all(c) else ""
+            if not o["c"]:
+                del o["c"]
 
 
 def main():
@@ -202,15 +332,18 @@ def main():
     with ThreadPoolExecutor(6) as ex:
         htmls = list(ex.map(fetch, paths))
     os.makedirs(OUT, exist_ok=True)
-    index, skipped = [], []
-    for path, html in zip(paths, htmls):
-        p = parse_program(html, path)
-        if not p:
-            skipped.append(path)
-            continue
+    parsed = [(path, parse_program(html, path)) for path, html in zip(paths, htmls)]
+    skipped = [path for path, p in parsed if not p]
+    programs, index = [p for _, p in parsed if p], []
+    unique_ids(programs)
+    fill_credits(programs)
+    for p in programs:
         with open(os.path.join(OUT, p["id"] + ".json"), "w", encoding="utf-8") as f:
             json.dump(p, f, ensure_ascii=False, separators=(",", ":"))
         index.append({k: p[k] for k in ("id", "name", "college", "degree")})
+    if a.only:
+        print(len(index), "written; index.json left alone")
+        return
     index.sort(key=lambda x: x["name"])
     with open(os.path.join(OUT, "index.json"), "w", encoding="utf-8") as f:
         json.dump(index, f, ensure_ascii=False, separators=(",", ":"))

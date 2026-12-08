@@ -145,8 +145,8 @@ courses.json  (private, discussion counts)            scripts/extract_courses.py
 - **Meeting times.** Enroll stores clock time as UTC shifted by a fixed six hours (even in September), which only the
   website can confirm: `python scripts/check_times.py` compares a sample of sections with public.enroll.wisc.edu and
   should be run for every new term. Consent-only rows (independent study) are collapsed to one marker and never scheduled.
-- **Degree requirements are a guide, not an audit.** The Guide's tables are parsed into blocks; about one block in eight
-  has a rule only expressed in prose and is shown as a note. DARS decides what counts.
+- **Degree requirements are a guide, not an audit.** The Guide's tables are parsed into blocks; about two blocks in five
+  have no rule the table states clearly and are shown as suggestions instead of being counted. DARS decides what counts.
 - **Adjusted GPA.** "Highest GPA" ranks by an empirical-Bayes estimate that pulls small courses toward their subject's
   mean, and ignores courses with fewer than 50 graded students.
 - **Significance.** Correlations are Spearman ρ with a 2,000-shuffle permutation p-value.

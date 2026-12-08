@@ -194,3 +194,16 @@ test("a typed list may mix shorthand and official subjects, and says what it cou
   assert.deepEqual(r.done.sort(), ["COMP-SCI-300", "MATH-221", "STAT-240"]);
   assert.deepEqual(r.unknown, ["FOO 999"]);
 });
+
+test("every program has its own file, and none requires more than 130 credits", async () => {
+  const { pickRequired } = await import("../../assets/js/planner/roadmap.js");
+  const load = (f) => JSON.parse(readFileSync(new URL(`../../assets/programs/${f}.json`, import.meta.url), "utf8"));
+  const idx = load("index");
+  assert.equal(new Set(idx.map((p) => p.id)).size, idx.length);
+  for (const e of idx) {
+    const p = load(e.id), cr = pickRequired(statusOf(p, new Set()), new Map()).reduce((a, x) => a + x.cr, 0);
+    assert.equal(p.name, e.name);
+    assert.ok(cr <= 130, `${e.id}: ${cr}`);
+  }
+  assert.deepEqual(load("economics-bs").blocks.find((b) => /Two Core ECON/.test(b.h)).rule, { t: "n", n: 2 });
+});
