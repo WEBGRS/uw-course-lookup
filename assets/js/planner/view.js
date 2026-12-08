@@ -21,6 +21,30 @@ const colorOf = (id) => (S.colors[id] ??= Object.keys(S.colors).length);
 const crOf = (c) => parseFloat(String(c ?? "").split(/[–-]/)[0]) || 0;
 const statuses = () => (S.program ? statusOf(S.program, plan.done, plan.ip) : null);
 
+/* ── Redraw without losing the keyboard position ─────────────────────── */
+const focusKey = (el) => {
+  if (el.id) return ["#" + CSS.escape(el.id)];
+  const a = [...el.attributes].find((x) => x.name.startsWith("data-"));
+  return a ? [`[${a.name}="${CSS.escape(a.value)}"]`, `[${a.name}]`] : [el.tagName];   // the same control, else its neighbour
+};
+function put(box, html) {
+  const a = document.activeElement;
+  if (a && a !== box && box.contains(a)) {
+    const keys = focusKey(a);
+    box.focusAt = keys.map((k) => [k, [...box.querySelectorAll(k)].indexOf(a)]);
+    box.typed = /^addQ/.test(a.id) ? a.value : null;
+  } else if (a && a !== document.body) box.focusAt = null;   // the user moved on
+  box.innerHTML = html;
+  if (!box.focusAt) return;
+  let el = null;
+  for (const [k, i] of box.focusAt) { const l = [...box.querySelectorAll(k)]; el ||= l[i] || l[l.length - 1]; }
+  el ||= box.querySelector("input, select, button");
+  if (!el || el.disabled) return;   // Build is off while it works: the next redraw gives focus back
+  box.focusAt = null;
+  S.quiet = true; el.focus({ preventScroll: true }); S.quiet = false;
+  if (box.typed) { el.value = box.typed; box.typed = null; }
+}
+
 /* ── Solver in a worker (falls back to the page thread) ───────────────── */
 function runSolve(args) {
   return new Promise((resolve, reject) => {
@@ -86,15 +110,15 @@ function renderProgram() {
     const pr = progress(st);
     h += `<div class="prog-sum"><b>${esc(t("reqDone", pr.met, pr.total))}</b> <a href="${esc(S.program.url)}" target="_blank" rel="noopener">${esc(t("viewGuide"))}</a><i class="meter wide"><b class="ip" style="width:${pr.total ? (pr.planned / pr.total) * 100 : 0}%"></b><b style="width:${pr.total ? (pr.met / pr.total) * 100 : 0}%"></b></i></div>`;
   }
-  $("#stDegree").innerHTML = h;
+  put($("#stDegree"), h);
 }
 
 function renderTranscript() {
   const cr = plan.transcriptCredits(), keys = Object.keys(plan.creditOf);
   const nd = keys.length ? keys.filter((id) => plan.done.has(id)).length : plan.done.size, ni = keys.length ? keys.filter((id) => plan.ip.has(id)).length : plan.ip.size, n = nd + ni;
-  $("#stTranscript").innerHTML = n
+  put($("#stTranscript"), n
     ? `<div class="tr-row"><div class="tr-n"><b>${esc(t("importedN", n))}</b><span class="muted"> · ${esc(t("importedSub", nd, ni, cr ? +(cr.done + cr.ip).toFixed(1) : 0))}</span></div><button class="btn" id="pgEdit">${esc(t("importEdit"))}</button></div>`
-    : `<div class="tr-row"><span class="muted">${esc(t("transcriptShort"))}</span><button class="btn" id="pgImport">${esc(t("importBtn"))}</button></div>`;
+    : `<div class="tr-row"><span class="muted">${esc(t("transcriptShort"))}</span><button class="btn" id="pgImport">${esc(t("importBtn"))}</button></div>`);
 }
 
 function renderReqs() {
@@ -104,7 +128,7 @@ function renderReqs() {
   const pr = progress(st);
   $("#reqSum").innerHTML = `<span class="req-h">${esc(t("reqTitle"))}</span><span class="muted">${esc(t("reqDone", pr.met, pr.total))}</span>`;
   const order = [...st].sort((a, b) => Number(a.met) - Number(b.met) || a.index - b.index);
-  $("#stReqs").innerHTML = `<p class="muted small req-legend">${esc(t("reqLegend"))}</p><div class="reqs">${order.map(blockHtml).join("")}</div><p class="muted">${esc(t("reqNote"))}</p>`;
+  put($("#stReqs"), `<p class="muted small req-legend">${esc(t("reqLegend"))}</p><div class="reqs">${order.map(blockHtml).join("")}</div><p class="muted">${esc(t("reqNote"))}</p>`);
 }
 
 /* Program picker: a listbox exactly as wide as the field */
@@ -180,7 +204,7 @@ function renderCourses() {
         <label class="chk"><input type="checkbox" data-pref="quality"${p.quality ? " checked" : ""}> ${esc(t("quality"))}</label></div></section>
   </div>
   <div class="bfoot"><button class="btn primary big" id="build"${S.building ? " disabled" : ""}>${esc(t(S.building ? "building" : "build"))}</button></div>`;
-  $("#stCourses").innerHTML = h;
+  put($("#stCourses"), h);
   $("#pEarly").value = p.earliest; $("#pLate").value = p.latest; $("#pSeats").value = p.seats;
   $("#pBuffer").value = p.buffer; $("#pOverlap").value = p.overlap > 9000 ? 9999 : p.overlap; $("#pMaxDays").value = p.maxDays; $("#pFormat").value = p.format;
 }
@@ -318,7 +342,7 @@ function swapHtml(sch, courseId) {
   return `<div class="swap">${alts.map((a) => `<button class="swap-opt${a.id === sch.picks.find((p) => p.course === courseId)?.id ? " on" : ""}" data-swapto="${esc(a.id)}">${(a.raw.s || []).map((s) => `${esc(s.t)} ${esc(secWhen(s))}`).join(" + ")} · ${statusChip(a)}</button>`).join("") || `<span class="muted">${esc(t("noSections"))}</span>`}</div>`;
 }
 
-function renderResults() { $("#stResults").innerHTML = resultsHtml(); }
+function renderResults() { put($("#stResults"), resultsHtml()); }
 
 /* ── Building ─────────────────────────────────────────────────────────── */
 const asCourse = (p, extra = {}) => ({ id: p.id, code: p.code, title: p.t, cr: p.cr, packages: p.pk, gpa: p.gpa, ins: p.ins, weight: 0, ...extra });
@@ -514,7 +538,7 @@ function renderRoad() {
     }
     h += `<p class="muted rd-note">${esc(t("roadEx"))} ${esc(t("roadAssume"))}</p>`;
   }
-  box.innerHTML = h;
+  put(box, h);
 }
 
 /* ── Import dialog ────────────────────────────────────────────────────── */
@@ -604,7 +628,7 @@ export async function init() {
     if (e.target.id === "pgInput") pgOpen();
     if (e.target.id === "addQ" || e.target.id === "addQ2") { const box = e.target.id === "addQ" ? "#addRes" : "#addRes2"; clearTimeout(suggestTimer); suggestTimer = setTimeout(() => suggest(e.target.value, box), 150); }
   });
-  root.addEventListener("focusin", (e) => { if (e.target.id === "pgInput") { e.target.select(); pgOpen(); } });
+  root.addEventListener("focusin", (e) => { if (e.target.id === "pgInput" && !S.quiet) { e.target.select(); pgOpen(); } });
   root.addEventListener("focusout", (e) => {
     if (e.target.id !== "pgInput") return;
     setTimeout(() => {
@@ -637,14 +661,13 @@ export async function init() {
     } else if (el.dataset.cr) {
       if (el.dataset.cr === "min") setCredits(el.value, Math.max(plan.crMax, +el.value || 0));
       else setCredits(plan.crMin, el.value);
-      renderCourses(); renderRoad();
-      if (R.out) planRoad();
+      setTimeout(() => { renderCourses(); renderRoad(); if (R.out) planRoad(); });   // after Tab has moved on
     } else if (el.id === "rdGrad") { plan.grad = +el.value || 0; plan.save(); if (R.out) planRoad(); else renderRoad(); }
     else if (el.id === "rdMain") { plan.mainMax = +el.value || 0; plan.save(); if (R.out) planRoad(); }
     else if (el.id === "rdEarned") {
       const v = el.value.trim() === "" ? null : Math.min(300, Math.max(0, +el.value || 0));
       plan.earned = v != null && earnedAuto() != null && Math.abs(v - earnedAuto()) < 0.05 ? null : v;
-      plan.save(); renderRoad(); if (R.out) planRoad();
+      plan.save(); setTimeout(() => { renderRoad(); if (R.out) planRoad(); });
     }
     else if (el.id === "fillBox") { plan.fill = el.checked; plan.save(); }
     else if (el.id === "pkSort") { S.sort = el.value; store.set("planSort", S.sort); renderResults(); }
@@ -670,15 +693,15 @@ export async function init() {
   }, true);
   root.addEventListener("click", async (e) => {
     const b = e.target.closest("button, a"); if (!b) { if (!e.target.closest(".add")) document.querySelectorAll(".add .suggest").forEach((x) => { x.hidden = true; }); return; }
-    if (b.dataset.pg) pgChoose(b.dataset.pg);
+    if (b.dataset.pg) { if (e.detail) $("#pgInput").blur(); pgChoose(b.dataset.pg); }   // a tap closes the phone keyboard
     else if (b.id === "pgImport" || b.id === "pgEdit") openImport();
     else if (b.dataset.addreq) { const ids = b.dataset.addreq.split(",").map((id) => (planOf(id) || {}).id || primaryId(id)), all = ids.every((id) => plan.must.has(id)); ids.forEach((id) => (all ? plan.remove(id) : plan.add(id))); }
     else if (b.dataset.took) { b.dataset.took.split(",").forEach((id) => plan.done.add(id)); plan.save(); renderDegree(); }
     else if (b.dataset.rm) plan.remove(b.dataset.rm);
     else if (b.dataset.addc) {
       const box = b.closest(".add"), inRes = !!b.closest(".add-result");
+      if (box) { box.querySelector("input").value = ""; if (!e.detail) box.querySelector("input").focus(); box.querySelector(".suggest").hidden = true; }
       plan.add(b.dataset.addc);
-      if (box) { box.querySelector("input").value = ""; box.querySelector(".suggest").hidden = true; }
       if (inRes) build();
     }
     else if (b.dataset.rmres) { removeCourse(b.dataset.rmres); }
