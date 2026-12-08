@@ -19,7 +19,7 @@ const setPref = (k, v) => { plan.prefs = { ...plan.prefs, [k]: v }; plan.save();
 const programMeta = () => S.index.find((p) => p.id === plan.program);
 const colorOf = (id) => (S.colors[id] ??= Object.keys(S.colors).length);
 const crOf = (c) => parseFloat(String(c ?? "").split(/[–-]/)[0]) || 0;
-const statuses = () => (S.program ? statusOf(S.program, plan.done, plan.ip) : null);
+const statuses = () => (S.program ? statusOf(S.program, plan.done, plan.ip, plan.creditOf) : null);
 
 /* ── Redraw without losing the keyboard position ─────────────────────── */
 const focusKey = (el) => {
@@ -76,6 +76,9 @@ function itemHtml(x) {
   if (state === "used") {
     return `<li class="req-item used"><span class="mark" title="${esc(t("countedAbove"))}">–</span><span class="req-opts">${optLabel(via)} <span class="muted">${esc(t("countedAbove"))}</span></span></li>`;
   }
+  if (state === "check") {
+    return `<li class="req-item check"><span class="mark" title="${esc(t("checkTopic"))}">?</span><span class="req-opts">${optLabel(via)} <span class="muted">${esc(t("checkTopic"))}</span></span></li>`;
+  }
   if (state !== "todo") {
     return `<li class="req-item ${state}"><span class="mark" title="${esc(t(state === "done" ? "taken" : "inProgress"))}">${state === "done" ? "✓" : "◐"}</span><span class="req-opts">${optLabel(via)}</span></li>`;
   }
@@ -88,17 +91,34 @@ function itemHtml(x) {
   return `<li class="req-item todo"><span class="mark" title="${esc(t("stillNeeded"))}">○</span><span class="req-opts">${opts}</span></li>`;
 }
 
+const uncounted = (st) => st.filter((s) => !s.counted).length;
+const unitText = (s) => t("reqUnit", s.unit, +s.have.toFixed(1), s.need);
+/** What one list, or a set of lists, asks for. */
+function ruleText(r) {
+  if (r.t === "g") return t("reqGroups", r.n, r.g.length, r.tn, r.tc, r.g.every((x) => x.t === "n" && x.n === 1));
+  if (r.t === "all") return t("reqAll");
+  if (r.t === "cr") return t("chooseCr", r.c);
+  return r.n === 0 ? t("reqExtra") : t("chooseN", r.n) + (r.c ? t("andCredits", r.c) : "");
+}
+function groupHtml(g, key, i) {
+  const open = S.open.has(key), extra = g.node.t === "n" && g.node.n === 0;
+  return `<details class="req-group${g.met && !extra ? " met" : ""}" data-g="${key}"${open ? " open" : ""}>
+    <summary><span>${esc(g.h || t("reqGroup", i + 1))}</span><span class="muted">${esc(extra ? t("reqExtra") : unitText(g))}</span></summary>
+    ${extra ? "" : `<p class="muted req-note">${esc(ruleText(g.node))}</p>`}${listHtml(g, key)}</details>`;
+}
+const listHtml = (g, key) => (g.kids ? `<div class="req-groups">${g.kids.map((k, i) => groupHtml(k, `${key}.${i}`, i)).join("")}</div>` : `<ul class="req-items">${g.items.map(itemHtml).join("")}</ul>`);
+
 function blockHtml(s) {
   const r = s.block.rule, pctDone = s.need ? Math.min(100, (s.have / s.need) * 100) : 0, pctIp = s.need ? Math.min(100, (s.haveIp / s.need) * 100) : 0;
-  const label = !s.counted ? t("reqInfo") : t("reqUnit", s.unit, +s.have.toFixed(1), s.need);
+  const label = !s.counted ? t("reqInfo") : unitText(s);
   const open = S.open.has(s.index);
   const head = s.block.h.split(" › ");
   return `<details class="req${s.met ? " met" : ""}" data-b="${s.index}"${open ? " open" : ""}>
     <summary><span class="req-title">${esc(head[head.length - 1])}${head.length > 1 ? `<span class="muted"> · ${esc(head[0])}</span>` : ""}</span>
       <span class="req-prog">${esc(label)}</span>${s.counted ? `<i class="meter"><b class="ip" style="width:${pctIp}%"></b><b style="width:${pctDone}%"></b></i>` : ""}</summary>
     ${s.block.note ? `<p class="muted req-note">${esc(s.block.note)}</p>` : ""}
-    ${r.t === "n" ? `<p class="muted req-note">${esc(t("chooseN", r.n))}</p>` : ""}
-    <ul class="req-items">${s.items.map(itemHtml).join("")}</ul></details>`;
+    ${s.counted ? `<p class="muted req-note">${esc(ruleText(s.block.req || r))}</p>` : `<p class="req-note"><a href="${esc(S.program.url)}#requirementstext" target="_blank" rel="noopener">${esc(t("viewGuide"))}</a></p>`}
+    ${s.tree ? listHtml(s.tree, String(s.index)) : `<ul class="req-items">${s.items.map(itemHtml).join("")}</ul>`}</details>`;
 }
 
 function renderDegree() { renderProgram(); renderTranscript(); renderReqs(); }
@@ -108,7 +128,7 @@ function renderProgram() {
   let h = `<div class="combo"><input id="pgInput" role="combobox" aria-expanded="false" aria-controls="pgList" aria-label="${esc(t("program"))}" autocomplete="off" spellcheck="false" placeholder="${esc(t("programPh"))}" value="${esc(pm ? pm.name : "")}"><div id="pgList" class="suggest" role="listbox" hidden></div></div>`;
   if (S.program && st) {
     const pr = progress(st);
-    h += `<div class="prog-sum"><b>${esc(t("reqDone", pr.met, pr.total))}</b> <a href="${esc(S.program.url)}" target="_blank" rel="noopener">${esc(t("viewGuide"))}</a><i class="meter wide"><b class="ip" style="width:${pr.total ? (pr.planned / pr.total) * 100 : 0}%"></b><b style="width:${pr.total ? (pr.met / pr.total) * 100 : 0}%"></b></i></div>`;
+    h += `<div class="prog-sum"><b>${esc(t("reqDone", pr.met, pr.total))}</b>${uncounted(st) ? `<span class="muted">${esc(t("reqMore", uncounted(st)))}</span>` : ""} <a href="${esc(S.program.url)}" target="_blank" rel="noopener">${esc(t("viewGuide"))}</a><i class="meter wide"><b class="ip" style="width:${pr.total ? (pr.planned / pr.total) * 100 : 0}%"></b><b style="width:${pr.total ? (pr.met / pr.total) * 100 : 0}%"></b></i></div>`;
   }
   put($("#stDegree"), h);
 }
@@ -126,7 +146,7 @@ function renderReqs() {
   card.hidden = !S.program || !st;
   if (card.hidden) return;
   const pr = progress(st);
-  $("#reqSum").innerHTML = `<span class="req-h">${esc(t("reqTitle"))}</span><span class="muted">${esc(t("reqDone", pr.met, pr.total))}</span>`;
+  $("#reqSum").innerHTML = `<span class="req-h">${esc(t("reqTitle"))}</span><span class="muted">${esc(t("reqDone", pr.met, pr.total) + (uncounted(st) ? t("reqMore", uncounted(st)) : ""))}</span>`;
   const order = [...st].sort((a, b) => Number(a.met) - Number(b.met) || a.index - b.index);
   put($("#stReqs"), `<p class="muted small req-legend">${esc(t("reqLegend"))}</p><div class="reqs">${order.map(blockHtml).join("")}</div><p class="muted">${esc(t("reqNote"))}</p>`);
 }
@@ -436,7 +456,7 @@ async function planRoad() {
     const earned = await creditsEarned();
     const taken = new Set([...plan.done, ...plan.ip]);
     const opts = new Set();
-    for (const s of st) if (s.counted && !s.planned) for (const x of s.items) if (x.state === "todo" && (s.block.rule.t !== "all" || x.item.o.length > 1)) for (const o of x.item.o) parts(o).flat().forEach((i) => opts.add(i));
+    for (const s of st) for (const q of s.asks) for (const x of q.items) if (x.state === "todo" && (!q.all || x.item.o.length > 1)) for (const o of x.item.o) parts(o).flat().forEach((i) => opts.add(i));
     await loadRows([...opts]).catch(() => {});
     const lo = plan.crMin, hi = plan.crMax, remaining = Math.max(0, DEGREE_CR - earned), start = startTerm();
     const auto = !(plan.grad && plan.grad >= start), rows = rowMap([...opts]), keyOf = (id) => (planOf(id) ? planOf(id).id : id);
@@ -683,6 +703,7 @@ export async function init() {
   root.addEventListener("toggle", (e) => {
     const d = e.target;
     if (d.matches && d.matches("details[data-pk]")) { d.open ? S.openPick.add(d.dataset.pk) : S.openPick.delete(d.dataset.pk); return; }
+    if (d.matches && d.matches("details.req-group")) { d.open ? S.open.add(d.dataset.g) : S.open.delete(d.dataset.g); return; }
     if (!d.matches || !d.matches("details.req")) return;
     const bi = +d.dataset.b;
     d.open ? S.open.add(bi) : S.open.delete(bi);
@@ -782,7 +803,7 @@ export const planApi = {
       program: programMeta() ? programMeta().name : null,
       taken: [...plan.done], inProgress: [...plan.ip], mustTake: [...plan.must], creditRange: [plan.crMin, plan.crMax], fillFromRequirements: plan.fill,
       preferences: prefs(),
-      unmetRequirements: st ? st.filter((s) => s.counted && !s.planned).map((s) => ({ block: s.block.h, need: `${s.need} ${s.unit}`, have: s.have, options: s.items.filter((x) => x.state === "todo").slice(0, 10).map((x) => x.item.o.map((o) => parts(o).map((ids) => ids[0]).join(" + ")).join(" | ")) })) : [],
+      unmetRequirements: st ? st.filter((s) => s.counted && !s.planned).map((s) => ({ block: s.block.h, need: `${s.need} ${s.unit}`, have: s.have, rule: ruleText(s.block.req || s.block.rule), options: s.offers.flatMap((q) => q.items).filter((x) => x.state === "todo").slice(0, 10).map((x) => x.item.o.map((o) => parts(o).map((ids) => ids[0]).join(" + ")).join(" | ")) })) : [],
       timetable: S.results && S.results.ok ? S.results.schedules[S.i].picks.map((p) => ({ course: p.code, sections: p.raw.s.map((x) => `${x.t} ${x.n} (class ${x.k || "?"})`).join(" + "), when: p.meets.map((m) => `${DAY_LETTERS[m.d]} ${fmtRange(m.s, m.e)}`).join(", ") })) : null,
     };
   },

@@ -61,8 +61,8 @@
 .meter b.ip{background:color-mix(in srgb,var(--ok) 40%,var(--line-2))}
 .reqs{margin-top:10px;border-top:1px solid var(--line-2)}
 details.req{border-bottom:1px solid var(--line-2)}
-details.req summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:1fr auto 90px;gap:16px;align-items:center;padding:11px 4px}
-details.req summary::-webkit-details-marker{display:none}
+details.req>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:1fr auto 90px;gap:16px;align-items:center;padding:11px 4px}
+details.req>summary::-webkit-details-marker{display:none}
 details.req[open]>summary{border-bottom:1px dashed var(--line-2)}
 details.req.met .req-title{color:var(--ink-3)}
 .req-title{font-weight:600;font-size:14.5px}
@@ -75,6 +75,14 @@ details.req.met .req-title{color:var(--ink-3)}
 .req-item.done .mark{color:var(--ok)}
 .req-item.done .req-opts{color:var(--ink-3)}
 .req-item.ip .mark{color:var(--warn)}
+.req-item.check .mark{color:var(--warn)}
+.req-groups{margin:6px 0 12px}
+.req-groups .req-groups{margin:2px 0 8px 14px}
+.req-group>summary{cursor:pointer;display:list-item;padding:7px 4px;font-size:14px;overflow-wrap:anywhere}
+.req-group>summary>span:first-child{font-weight:600}
+.req-group>summary>.muted{margin-left:10px;font-size:13px}
+.req-group.met>summary>span:first-child{color:var(--ink-3)}
+.req-group>.req-items,.req-group>.req-note{margin-left:14px}
 .req-opts{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;min-width:0}
 .req-opt{display:inline-flex;gap:8px;align-items:baseline;flex-wrap:wrap}
 .or{color:var(--ink-3);font-size:12.5px;font-style:italic}
@@ -184,7 +192,7 @@ details.req.met .req-title{color:var(--ink-3)}
 @media(max-width:640px){
   .card{padding:14px 14px 16px}
   .reqcard>summary{padding:12px 14px}.reqcard>#stReqs{padding:4px 14px 14px}
-  details.req summary{grid-template-columns:1fr auto}
+  details.req>summary{grid-template-columns:1fr auto}
   .meter:not(.wide){display:none}
   .cal-head,.cal-body{grid-template-columns:34px repeat(var(--days),minmax(0,1fr))}
   .ev{padding:2px 3px}.ev span,.ev i{display:none}
