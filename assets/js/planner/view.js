@@ -17,6 +17,9 @@ const R = { busy: false, out: null, pools: null, error: "" };   // semester road
 const prefs = () => ({ ...DEFAULT_PREFS, ...plan.prefs });
 const setPref = (k, v) => { plan.prefs = { ...plan.prefs, [k]: v }; plan.save(); };
 const programMeta = () => S.index.find((p) => p.id === plan.program);
+// Plans saved before the CALS versions got their own ids still hold the L&S id
+const CALS = ["biology-bs", "biochemistry-bs", "microbiology-bs", "environmental-sciences-bs"];
+const calsAsk = () => CALS.includes(plan.program) && !store.get("calsChecked", false);
 const colorOf = (id) => (S.colors[id] ??= Object.keys(S.colors).length);
 const crOf = (c) => parseFloat(String(c ?? "").split(/[–-]/)[0]) || 0;
 const statuses = () => (S.program ? statusOf(S.program, plan.done, plan.ip, plan.creditOf) : null);
@@ -128,6 +131,7 @@ function renderProgram() {
   let h = `<div class="combo"><input id="pgInput" role="combobox" aria-expanded="false" aria-controls="pgList" aria-label="${esc(t("program"))}" autocomplete="off" spellcheck="false" placeholder="${esc(t("programPh"))}" value="${esc(pm ? pm.name : "")}"><div id="pgList" class="suggest" role="listbox" hidden></div></div>`;
   if (S.program && st) {
     const pr = progress(st);
+    if (calsAsk() && pm) h += `<p class="muted small cals-note">${esc(t("calsNote", pm.name.replace(/\s*\(L&S\)$/, "")))} <button class="linkbtn" data-pg="${esc(plan.program)}-agricultural-life-sciences">${esc(t("calsUse"))}</button> · <button class="linkbtn" id="calsKeep">${esc(t("calsKeep"))}</button></p>`;
     h += `<div class="prog-sum"><b>${esc(t("reqDone", pr.met, pr.total))}</b>${uncounted(st) ? `<span class="muted">${esc(t("reqMore", uncounted(st)))}</span>` : ""} <a href="${esc(S.program.url)}" target="_blank" rel="noopener">${esc(t("viewGuide"))}</a><i class="meter wide"><b class="ip" style="width:${pr.total ? (pr.planned / pr.total) * 100 : 0}%"></b><b style="width:${pr.total ? (pr.met / pr.total) * 100 : 0}%"></b></i></div>`;
   }
   put($("#stDegree"), h);
@@ -168,7 +172,7 @@ function pgClose() {
   if (b) b.hidden = true;
   if (i) i.setAttribute("aria-expanded", "false");
 }
-function pgChoose(id) { plan.program = id; plan.save(); pgClose(); loadProgram(id); const pm = S.index.find((p) => p.id === id); if (pm) toast(t("toastProgram", pm.name)); }
+function pgChoose(id) { store.set("calsChecked", true); plan.program = id; plan.save(); pgClose(); loadProgram(id); const pm = S.index.find((p) => p.id === id); if (pm) toast(t("toastProgram", pm.name)); }
 function pgMove(dir) {
   const box = $("#pgList");
   if (box.hidden) { pgOpen(); return; }
@@ -716,6 +720,7 @@ export async function init() {
     const b = e.target.closest("button, a"); if (!b) { if (!e.target.closest(".add")) document.querySelectorAll(".add .suggest").forEach((x) => { x.hidden = true; }); return; }
     if (b.dataset.pg) { if (e.detail) $("#pgInput").blur(); pgChoose(b.dataset.pg); }   // a tap closes the phone keyboard
     else if (b.id === "pgImport" || b.id === "pgEdit") openImport();
+    else if (b.id === "calsKeep") { store.set("calsChecked", true); renderProgram(); }
     else if (b.dataset.addreq) { const ids = b.dataset.addreq.split(",").map((id) => (planOf(id) || {}).id || primaryId(id)), all = ids.every((id) => plan.must.has(id)); ids.forEach((id) => (all ? plan.remove(id) : plan.add(id))); }
     else if (b.dataset.took) { b.dataset.took.split(",").forEach((id) => plan.done.add(id)); plan.save(); renderDegree(); }
     else if (b.dataset.rm) plan.remove(b.dataset.rm);

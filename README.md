@@ -153,8 +153,9 @@ courses.json  (private, discussion counts)            scripts/extract_courses.py
 
 ## Privacy
 
-- Your transcript is parsed in the page. Your plan (program, courses taken, preferences) is stored in your browser's
-  local storage and never sent to the course API.
+- Your transcript file is read in the page and never uploaded. Course codes the page looks up (searches, your plan, the
+  reviews page) are sent to the course API. Your plan is kept in your browser's local storage; if you sign in, your
+  courses taken, credits and WeChat ID (if you add one) also sync to your madisonstudents.com account.
 - The assistant sends your messages, and what its tools return, to the Worker, which forwards them to Cloudflare Workers
   AI. If you ask about your plan, the plan summary is part of that. Nothing is stored server-side.
 - The discussion data never leaves the machine it was exported on. What the site publishes from it is limited to aggregates:
