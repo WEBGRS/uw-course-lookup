@@ -5,7 +5,7 @@ export default {
   tabCourses: "课程", tabPlan: "排课", tabInsights: "洞察", ask: "问问", about: "数据说明",
   langTip: "Switch to English", langBtn: "EN", themeTip: "深浅色", skip: "跳到正文",
   loading: "加载中…", apiError: "连不上课程服务器。", retry: "重试", close: "关闭",
-  foot: (d) => `数据构建于 ${d}，来自 MadGrades、Course Search & Enroll 和 r/UWMadison。与 UW–Madison 官方无关。`, src: "源码",
+  foot: (d) => `数据构建于 ${d}，来自教务处、MadGrades、Course Search & Enroll 和 r/UWMadison。与 UW–Madison 官方无关。`, src: "源码",
 
   // course list
   searchPh: "搜课号、课名或教授", filters: (n) => (n ? `筛选 · ${n}` : "筛选"), sortBy: "排序",
@@ -158,7 +158,7 @@ export default {
   aboutHtml: `
     <h2 class="serif">数据从哪来</h2>
     <ul>
-      <li><b>成绩</b>：<a href="https://madgrades.com" target="_blank" rel="noopener">MadGrades</a>，UW 按学期、班级和教授公开的成绩报告。GPA 只算字母成绩。</li>
+      <li><b>成绩</b>：UW–Madison <a href="https://registrar.wisc.edu/grade-reports/" target="_blank" rel="noopener">教务处</a>的官方成绩报告；按教授拆分和 2014 年以前的学期来自 <a href="https://madgrades.com" target="_blank" rel="noopener">MadGrades</a>。GPA 只算字母成绩。</li>
       <li><b>开课和名额</b>：公开的 <a href="https://public.enroll.wisc.edu" target="_blank" rel="noopener">Course Search &amp; Enroll</a> 接口。名额是快照，选课前请以 Enroll 为准。</li>
       <li><b>毕业要求</b>：抄自 <a href="https://guide.wisc.edu" target="_blank" rel="noopener">UW Guide</a>，只做参考，最终以 DARS 为准。</li>
       <li><b>讨论和 Reddit</b>：学生讨论的汇总计数，以及 r/UWMadison 公开帖的标题。</li>

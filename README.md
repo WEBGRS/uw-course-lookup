@@ -94,7 +94,8 @@ shared with the author's other data sites.
 
 | Source | What it gives | How |
 |---|---|---|
-| [MadGrades](https://madgrades.com) | Grade counts by term, section and instructor (UW public records) | public API |
+| [Office of the Registrar](https://registrar.wisc.edu/grade-reports/) | Official grade distribution per course and section, fall and spring from 2014–15 (sections of five or fewer students are redacted, course totals still count them) | PDF reports, parsed by `scripts/registrar.py` |
+| [MadGrades](https://madgrades.com) | The same reports split by instructor, plus terms before 2014 | public API |
 | [Course Search & Enroll](https://public.enroll.wisc.edu) | Catalog, credits, breadths, prerequisites, this term's sections with meeting times and seats | public API |
 | [UW Guide](https://guide.wisc.edu) | Degree requirement tables for 212 undergraduate programs | scraped by `scripts/fetch_programs.py` |
 | [r/UWMadison](https://www.reddit.com/r/UWMadison/) | Threads that name each course (title + link only) | web search via Firecrawl |
@@ -106,7 +107,7 @@ shared with the author's other data sites.
 ```bash
 python scripts/pipeline.py              # build data/uwcourses.db, analysis, worker/data.json, assets/config.js
 python scripts/pipeline.py --refresh    # also refresh this term's course list, sections and seats
-python scripts/pipeline.py --grades     # also refresh grade history from MadGrades
+python scripts/pipeline.py --grades     # also refresh grade history from MadGrades (registrar reports are checked on every build)
 python scripts/pipeline.py --programs   # also re-scrape degree requirements
 python scripts/pipeline.py --term 1282 --keep-term 1274  # next term once Enroll publishes it
 python scripts/check_times.py           # compare meeting times with the official site (needs Playwright)
@@ -131,6 +132,7 @@ courses.json  (private, discussion counts)            scripts/extract_courses.py
    ├─ build_db.py      match every code against the real catalog: drop non-courses,
    │                   merge cross-listings (CS 240 = MATH 240), add the term's largest
    │                   courses and every other catalog course, pull MadGrades history,
+   │                   fold in the registrar reports (registrar.py: the finer source wins),
    │                   current sections and meeting times (offerings.py)         ─► data/uwcourses.db
    ├─ fetch_reddit.py  r/UWMadison threads per course                          ─► data/reddit.json
    ├─ analyze.py       GPA, trend, instructor spread, shrunk GPA, correlations ─► insights.json, ANALYSIS.md
@@ -160,8 +162,8 @@ courses.json  (private, discussion counts)            scripts/extract_courses.py
   AI. If you ask about your plan, the plan summary is part of that. Nothing is stored server-side.
 - The discussion data never leaves the machine it was exported on. What the site publishes from it is limited to aggregates:
   a course mentioned fewer than three times shows no count and no tone, and the dataset itself is gitignored.
-- Reddit data is limited to thread titles and links, with no usernames or comment text. Instructor grade data is public
-  record, republished by MadGrades.
+- Reddit data is limited to thread titles and links, with no usernames or comment text. Grade data is public record from the
+  Office of the Registrar; the instructor breakdown comes from MadGrades.
 
 ## License
 

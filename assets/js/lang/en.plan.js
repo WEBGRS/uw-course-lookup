@@ -5,7 +5,7 @@ export default {
   tabCourses: "Courses", tabPlan: "Plan", tabInsights: "Insights", ask: "Ask", about: "About the data",
   langTip: "切换到中文", langBtn: "中文", themeTip: "Light or dark", skip: "Skip to content",
   loading: "Loading…", apiError: "Can't reach the course server.", retry: "Try again", close: "Close",
-  foot: (d) => `Data built ${d} from MadGrades, Course Search & Enroll and r/UWMadison. Not affiliated with UW–Madison.`, src: "Source",
+  foot: (d) => `Data built ${d} from the Office of the Registrar, MadGrades, Course Search & Enroll and r/UWMadison. Not affiliated with UW–Madison.`, src: "Source",
 
   // course list
   searchPh: "Search a course, title or instructor", filters: (n) => (n ? `Filters · ${n}` : "Filters"), sortBy: "Sort",
@@ -158,7 +158,7 @@ export default {
   aboutHtml: `
     <h2 class="serif">Where the numbers come from</h2>
     <ul>
-      <li><b>Grades</b>: <a href="https://madgrades.com" target="_blank" rel="noopener">MadGrades</a>, UW's public grade reports by term, section and instructor. GPA counts letter grades only.</li>
+      <li><b>Grades</b>: the <a href="https://registrar.wisc.edu/grade-reports/" target="_blank" rel="noopener">Office of the Registrar</a>'s grade reports. Instructor splits and terms before 2014: <a href="https://madgrades.com" target="_blank" rel="noopener">MadGrades</a>. GPA counts letter grades only.</li>
       <li><b>Sections and seats</b>: the public <a href="https://public.enroll.wisc.edu" target="_blank" rel="noopener">Course Search &amp; Enroll</a> API. Seats are a snapshot, so check Enroll before you register.</li>
       <li><b>Degree requirements</b>: copied from the <a href="https://guide.wisc.edu" target="_blank" rel="noopener">UW Guide</a>. They are a guide, not an audit; DARS decides.</li>
       <li><b>Discussion and Reddit</b>: aggregate counts from student discussion, and titles of public r/UWMadison threads.</li>

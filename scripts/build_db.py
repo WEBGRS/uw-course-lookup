@@ -20,6 +20,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 sys.path.insert(0, os.path.dirname(__file__))
 import offerings  # noqa: E402
+import registrar  # noqa: E402
 import uwapi  # noqa: E402
 from fetch_reddit import clean_title  # noqa: E402
 
@@ -254,8 +255,8 @@ def main():
     db.executemany("INSERT INTO meta VALUES (?,?)", [
         ("built_at", now), ("term", a.term), ("seed_rows", str(len(seeds))),
         ("term_range", f"{offerings.day_date(base[0])}/{offerings.day_date(base[1])}" if base else ""),
-        ("sources", "Course Search & Enroll; MadGrades (UW public records); r/UWMadison via web search; "
-                    "anonymized student-discussion counts")])
+        ("sources", "Course Search & Enroll; UW-Madison Office of the Registrar grade reports; MadGrades "
+                    "(instructor breakdown, terms before 2014); r/UWMadison via web search; anonymized student-discussion counts")])
 
     subjects = {}
     for h in catalog:
@@ -346,6 +347,8 @@ def main():
             db.execute("INSERT OR IGNORE INTO reddit_threads VALUES (?,?,?,?,?,?,?)",
                        (cid, t["id"], t["url"], clean_title(t["title"]), t.get("snippet"), t.get("year"), t.get("tone", 0)))
 
+    snap = registrar.save_sections(db, a.term)
+    print(f"registrar: {registrar.merge(db)}; instructors saved for {snap} courses in {a.term}", flush=True)
     db.commit()
     db.close()
     os.replace(tmp, DB)
